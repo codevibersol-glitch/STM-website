@@ -1,16 +1,15 @@
 # STM website
 
-The one-page site for **STM, the WoW accessibility addon and leveling tool**: one app that is both, for every version of
-the game (WoW Classic, Anniversary, Forever and Retail; Hardcore and Questing are coming soon), in beta, from the first
-level to max level. It presents and sells STM: paid, with a pre-sale until WoW: Forever launches on 4 November 2026.
-Buying, questions and feedback all go **through Telegram** ([@HugeKush](https://t.me/HugeKush)); the email sign-up for
-launch news is optional.
+The multipage site for **STM, the WoW accessibility addon and leveling tool** for WoW: Forever, in beta, from the first
+level to max level. It presents and sells STM through FLEX, GO and Founder. Accounts and card/crypto checkout live on the
+site; the build, questions and support go **through Telegram** ([@HugeKush](https://t.me/HugeKush)). Public trials are
+disabled; existing trial entitlements keep their current expiry.
 It is built from [PROMPT.md](PROMPT.md); the rules for changing it are in [CLAUDE.md](CLAUDE.md).
 
-- Static and prerendered: the whole page is readable without JavaScript.
-- No backend and no card form. The one outside script is Klaviyo, for the optional email sign-up: it sets cookies and
-  records visits, and the page says so.
-- Ready to drag onto Cloudflare Pages: see **[DEPLOY.md](DEPLOY.md)**.
+- Static and prerendered: every marketing page is readable without JavaScript.
+- Netlify hosts the static site and the same-origin `/api` Function. The optional Klaviyo sign-up is the only outside
+  marketing script and the page says what it records.
+- Production deployment is through Netlify; see `netlify.toml` and the account API section below.
 
 ## Try it
 
@@ -39,7 +38,7 @@ npm run preview -- --open     # http://localhost:4173
 | `npm run shots:window` | Copies frames of the game window into `shots-src/ingame/` (read-only: no key, no click). Pick the frames to publish in `scripts/shots.config.json`. |
 | `npm run og` | Redraws the share image `public/og.png` and the icons (after a build). |
 | `npm run stats` | Reads STM's logs (read-only) and prints fresh figures for `stats.json`: XP/h by level, hours of play to each level, kills, analysed deaths. |
-| `npm run deploy` | Uploads `dist/` to Cloudflare Pages with Wrangler (it asks you to log in the first time). |
+| `npm run deploy` | Uploads `dist/` to the linked Netlify site (`netlify deploy --dir=dist --prod`). |
 
 ## Changing the words
 
@@ -87,8 +86,8 @@ All the text is in `src/data/`, and the components only lay it out:
 - **Accessibility menu:**
   - Text size (A / A+ / A++), high contrast, reduce motion, and a dyslexia-friendly font (OpenDyslexic, downloaded only when chosen).
   - Saved in this browser only, and the page works when storage is blocked.
-- **Fonts:** Space Grotesk for headings and Atkinson Hyperlegible for text, both self-hosted, with a measured Arial fallback so nothing shifts.
-- **The look:** ink and one lime accent, from the owner's first site (October 2026); it replaced the runes and the aurora.
+- **Fonts:** Cinzel for display headings and Atkinson Hyperlegible for text, both self-hosted, with local fallbacks so nothing shifts.
+- **The look:** refined gold/deep-blue fantasy (owner direction, 29 November 2026): atmospheric map art, restrained metallic accents, strong text contrast and cleaner cards.
 
 ## Before you sell
 
@@ -136,7 +135,7 @@ decide or supply:
 
 ## Account API (Netlify `/api`)
 
-stm-api is vendored in `api/` and co-deployed as a Netlify Function (`netlify/functions/api.ts`). Rewrites send `/api/*` there. Edit the sibling `C:\Users\yonat\src\stm-api`, then `npm run sync-api` before pushing.
+stm-api is vendored in `api/` and co-deployed as a Netlify Function (`netlify/functions/api.ts`). Rewrites send `/api/*` there. Edit the sibling `C:\Users\yonat\src\stm-api`, then `npm run sync-api` before pushing. Public `POST /api/v1/license/trial` is disabled and returns 404; legacy trial activation/expiry and admin conversion remain supported.
 
 See **stm-api README** for the Netlify env checklist (exact var names + webhook `https://stm-wow.com/api/webhooks/stripe`). Paste secrets only in the Netlify UI or gitignored `.env` — never into git. Admin: `/api/admin/ui`. Rotate any exposed `sk_live` / Turso token / `whsec_`.
 

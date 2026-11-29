@@ -40,10 +40,10 @@ two jobs: (1) present STM so the right people instantly understand how it helps 
 - **Ready:** still in beta, and ready for the WoW: Forever launch, for every race and every class. Say so on the first
   screen, in the versions line, the FAQ and the pricing list. Do not claim a race or a class was measured unless the
   logs name it.
-- **Status:** STM is **paid** - there is no free version (the owner, 19 October 2026: "we do want to take money for
-  this, no free"). A **pre-sale** runs until WoW: Forever launches on 4 November 2026 (a wipe), at a lower price
-  than after launch. Prices live only in `src/data/pricing.ts`; until the owner publishes them the cards say "Price on
-  Telegram". **Never invent a price, never show 0.** Payment and delivery happen on Telegram: no checkout on the site.
+- **Status:** STM is **paid** - there is no public trial or free tier (the owner, 29 November 2026). Prices live only in
+  `src/data/pricing.ts`; until the owner publishes them the cards say "Price on Telegram". **Never invent a price,
+  never show 0.** Accounts and card/crypto checkout happen on the site; the build and setup help are delivered on
+  Telegram. Existing trial entitlements keep their current expiry and can be converted by an admin.
 - **Contact:** Telegram only: **https://t.me/stm_addon** (@stm_addon).
 
 ## 2. Positioning and honesty (non-negotiable)
@@ -157,8 +157,8 @@ Blizzard imitation.
    - Which games does it work with? (every version: Classic, Anniversary, Forever, Retail; Hardcore and Questing coming soon)
    - What does beta mean? (it runs and plays, it is ready for the launch for every race and every class, it is built to
      go to max level, some stretches are better tested than others and the Results show which)
-   - How much does it cost, and how do I pay? (from pricing.ts: the prices or "on Telegram", paying on Telegram, and
-     "There is no free version.")
+   - How much does it cost, and how do I pay? (from pricing.ts: the prices or "Price on Telegram", paying on the
+     account page with card or crypto, and receiving the build on Telegram. No public trial.)
    - How do I give feedback? (Telegram only)
    - Do you collect any data? (no)
    - Is it allowed by Blizzard, and can my account be affected? (the honest answer from section 2)

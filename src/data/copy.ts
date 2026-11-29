@@ -2,7 +2,6 @@
 // Edit the words here; the components only lay them out. `npm run build` also writes them all to copy.md.
 
 import type { IconName } from '../components/Icon';
-import { PRICING } from './pricing';
 import { BETA_LABEL, BETA_REACH, TELEGRAM_HANDLE } from './site';
 
 // Seven links at most: at the largest text size an eighth makes the header wrap to three rows, and the
@@ -36,7 +35,7 @@ export const DOORS = {
     { href: '/characters', title: 'Characters', text: 'Gear, talents and spells, the way the dashboard shows them.' },
     { href: '/install', title: 'Install', text: 'STM-Setup.exe on Windows, including the unsigned-publisher warning.' },
     { href: '/results', title: 'Results', text: 'The measured hours, XP and kills. Nothing promised.' },
-    { href: '/pricing', title: 'Pricing', text: `Three plans, or a ${PRICING.trialDays}-day grind try. Create an account to pay; the build still comes on Telegram.` },
+    { href: '/pricing', title: 'Pricing', text: 'Choose FLEX, GO or Founder. Create an account to pay; the build still comes on Telegram.' },
     { href: '/faq', title: 'Questions', text: 'What STM does, the account risk, and how buying works.' },
     { href: '/guide', title: 'Guide', text: 'Who it is for, WoW Forever, how to install, and how to send feedback.' },
   ],
@@ -135,7 +134,7 @@ export const TIME_BACK = {
 export const PRICING_COPY = {
   eyebrow: 'Pricing',
   title: 'Get STM: three plans, launch day',
-  intro: `STM is paid software. FLEX is grind-only; GO and Founder unlock professions and the rest. A ${PRICING.trialDays}-day grind-only try is on this page. Create an account, pay with card or crypto, then receive the build on Telegram with your license key.`,
+  intro: 'STM is paid software. FLEX is grind-only; GO and Founder unlock professions and the rest. Create an account, pay with card or crypto, then receive the build on Telegram with your license key.',
   ribbon: 'Grind + professions',
   priceOnTelegram: 'Price on Telegram',
   includesTitle: 'What you get',
@@ -168,6 +167,12 @@ export const UPDATES = {
 export const FAQ_COPY = {
   eyebrow: 'FAQ',
   title: 'Questions, answered honestly',
+};
+
+export const GUIDE_COPY = {
+  eyebrow: 'Guide',
+  title: 'STM guide: accessibility, setup and play',
+  intro: 'Who STM is for, how it plays WoW Forever, how to install it, and how the accessibility addon and leveling tool helps.',
 };
 
 export const FEEDBACK = {

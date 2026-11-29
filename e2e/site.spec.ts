@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { PRICING } from '../src/data/pricing';
+import { ROUTE_META } from '../src/routes';
 
 const TELEGRAM = 'https://t.me/HugeKush';
 const DISCORD_URL = 'https://discord.gg/hugekush0222';
@@ -117,22 +118,22 @@ test('is readable without JavaScript', async ({ browser }) => {
   await expect(page.locator('#how-it-works')).toHaveCount(0);
   await expect(page.locator('#pricing')).toHaveCount(0);
   const pages = [
-    ['/play', '#how-it-works'],
-    ['/talents', '#talents'],
-    ['/new', '#whats-new'],
-    ['/install', '#install'],
-    ['/guide', '#versions'],
-    ['/guide', '#who'],
-    ['/guide', '#features'],
-    ['/guide', '#feedback'],
-    ['/results', '#results'],
-    ['/results', '#time-back'],
-    ['/pricing', '#pricing'],
-    ['/faq', '#faq'],
+    ['/play', '#how-it-works', 'h1'],
+    ['/talents', '#talents', 'h1'],
+    ['/new', '#whats-new', 'h1'],
+    ['/install', '#install', 'h1'],
+    ['/guide', '#versions', 'h2'],
+    ['/guide', '#who', 'h2'],
+    ['/guide', '#features', 'h2'],
+    ['/guide', '#feedback', 'h2'],
+    ['/results', '#results', 'h1'],
+    ['/results', '#time-back', 'h2'],
+    ['/pricing', '#pricing', 'h1'],
+    ['/faq', '#faq', 'h1'],
   ] as const;
-  for (const [path, id] of pages) {
+  for (const [path, id, heading] of pages) {
     await page.goto(path);
-    await expect(page.locator(`${id} h2`)).toBeVisible();
+    await expect(page.locator(`${id} ${heading}`)).toBeVisible();
   }
   if (Object.keys(SHOTS).length > 0) {
     await page.goto('/guide');
@@ -329,6 +330,7 @@ test('one app for every version: plain names, what is coming soon, and the beta 
 
 test('the goals model: switching the guard off turns a flee into a fight', async ({ page }) => {
   await page.goto('/play');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   const model = page.locator('#model-planner');
   await model.scrollIntoViewIfNeeded();
   await expect(model.getByTestId('planner-why')).toContainText('Flee to a guard');
@@ -341,6 +343,7 @@ test('the goals model: switching the guard off turns a flee into a fight', async
 
 test('the score model: another level moves the winner', async ({ page }) => {
   await page.goto('/play');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   await page.getByRole('tab', { name: 'Score' }).click();
   const model = page.locator('#model-scorer');
   await model.scrollIntoViewIfNeeded();
@@ -354,9 +357,10 @@ test('the score model: another level moves the winner', async ({ page }) => {
 
 test('the maps model: the straight line costs pulls, the priced path none', async ({ page }) => {
   await page.goto('/play');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   await page.getByRole('tab', { name: 'Maps' }).click();
-  const model = page.locator('#model-map');
-  await model.scrollIntoViewIfNeeded();
+  const model = page.locator('.tab-panel.is-active #model-map');
+  await expect(model).toBeAttached();
   await expect(model.getByTestId('map-pulls')).toHaveText('0');
   await model.getByRole('button', { name: 'Straight through' }).click();
   await expect(model.getByTestId('map-pulls')).not.toHaveText('0');
@@ -364,9 +368,10 @@ test('the maps model: the straight line costs pulls, the priced path none', asyn
 
 test('the Telegram model answers /status, /stop and /resume', async ({ page }) => {
   await page.goto('/play');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   await page.getByRole('tab', { name: 'Your phone' }).click();
-  const model = page.locator('#model-telegram');
-  await model.scrollIntoViewIfNeeded();
+  const model = page.locator('.tab-panel.is-active #model-telegram');
+  await expect(model).toBeAttached();
   const log = model.getByTestId('chat-log');
   await model.getByRole('button', { name: '/status' }).click();
   await expect(log).toContainText('Running');
@@ -382,6 +387,7 @@ test('the pictures load, fit the screen and cause no CSP errors', async ({ brows
   const page = await context.newPage();
   const errors = watchErrors(page);
   await page.goto('/guide');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   await page.getByRole('tab', { name: 'Pictures' }).click();
   await scrollThrough(page);
   const images = page.locator('#see img');
@@ -397,7 +403,12 @@ test('the pictures load, fit the screen and cause no CSP errors', async ({ brows
   await context.close();
 });
 
-test('the pricing section offers the plans and sends each one to the account page', async ({ page }) => {
+test('the pricing section offers only paid plans and never calls the trial endpoint', async ({ page }) => {
+  const trialRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/v1/license/trial')) trialRequests.push(request.url());
+  });
+  await page.goto('/');
   await page.goto('/pricing');
   await expect(page.locator('#pricing .plan')).toHaveCount(PRICING.plans.length);
   const links = page.locator('#pricing .plan a');
@@ -405,7 +416,9 @@ test('the pricing section offers the plans and sends each one to the account pag
   for (const link of await links.all()) {
     await expect(link).toHaveAttribute('href', '/account');
   }
-  await expect(page.locator('#pricing')).toContainText('There is no free version.');
+  await expect(page.locator('#trial')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Try it free');
+  expect(trialRequests).toEqual([]);
 });
 
 test('the section pages stay themselves after JavaScript loads', async ({ page }) => {
@@ -417,17 +430,24 @@ test('the section pages stay themselves after JavaScript loads', async ({ page }
     ['/builder', '#fighter'],
     ['/characters', '#characters'],
     ['/pricing', '#pricing'],
+    ['/account', '#account'],
     ['/faq', '#faq'],
     ['/results', '#results'],
-    ['/guide', '#versions'],
+    ['/guide', '#guide-title'],
   ] as const;
   for (const [path, selector] of cases) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);
+    const meta = ROUTE_META.find((route) => route.path === path)!;
+    expect(await page.title()).toBe(meta.title);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', meta.description);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://stm-wow.com${path}`);
     await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
     await expect(page.locator(selector).first()).toBeVisible();
+    await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('#hero-title')).toHaveCount(0);
     await expect(page.locator('#doors')).toHaveCount(0);
+    if (!meta.indexable) await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
   }
 });
 
@@ -454,6 +474,7 @@ test('the phone menu opens, closes with Escape and gives focus back', async ({ b
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto('/');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   const menu = page.getByRole('button', { name: 'Menu' });
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav).toBeHidden();
@@ -501,6 +522,7 @@ test('the phone Telegram button stays off the first screen and steps aside for t
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto('/guide');
+  await expect(page.locator('#root')).toHaveAttribute('data-ready', 'true', { timeout: 10000 });
   await page.getByRole('tab', { name: 'Features' }).click();
   const fab = page.getByRole('link', { name: 'Message STM on Telegram (opens in a new tab)' });
   await page.waitForTimeout(500);
@@ -527,7 +549,15 @@ test('ships robots.txt, the sitemap, the manifest and the icons', async ({ reque
   for (const path of ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/og.png', '/favicon.ico', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']) {
     expect((await request.get(path)).status(), path).toBe(200);
   }
-  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: ');
+  const robots = await (await request.get('/robots.txt')).text();
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(robots).toContain('Sitemap: ');
+  expect(robots).toContain('Disallow: /account');
+  expect(robots).toContain('Disallow: /api/');
+  expect(sitemap).not.toContain('/account');
+  for (const meta of ROUTE_META.filter((route) => route.indexable)) {
+    expect(sitemap).toContain(`https://stm-wow.com${meta.path}`);
+  }
 });
 
 test('stays within the JavaScript budgets', () => {

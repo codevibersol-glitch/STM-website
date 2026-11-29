@@ -1,13 +1,13 @@
 // The <head> of every page, built from the data files. Used by the Vite dev server, the build and the tests.
 
 import { FAQ } from '../data/faq.ts';
-import { LAUNCH_DATE, PRICING, billingWords, formatPrice } from '../data/pricing.ts';
+import { PRICING, billingWords, formatPrice } from '../data/pricing.ts';
+import { normalizePath, routeMeta } from '../routes.ts';
 import {
   BRAND,
   DEFAULT_SITE_URL,
   OG_IMAGE,
   SITE_DESCRIPTION,
-  SITE_TITLE,
   TELEGRAM_URL,
   THEME_COLOR,
 } from '../data/site.ts';
@@ -59,71 +59,94 @@ function scriptJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-/**
- * The offer, once a plan price is published in pricing.ts. Until then there is no offer at all:
- * STM is never listed as free.
- */
-export function offerOf(home: string): { offers?: Record<string, unknown> } {
-  const offer = PRICING.plans.find((p) => (p.price ?? 0) > 0);
-  if (!offer || offer.price === null || offer.price <= 0 || !PRICING.currency) return {};
-  return {
-    offers: {
+/** Every published paid plan is an offer. STM is never listed as free. */
+export function offerOf(siteUrl: string): { offers?: Record<string, unknown>[] } {
+  if (!PRICING.currency) return {};
+  const offers = PRICING.plans
+    .filter((plan) => plan.price !== null && plan.price > 0)
+    .map((plan) => ({
       '@type': 'Offer',
-      price: String(offer.price),
+      price: String(plan.price),
       priceCurrency: PRICING.currency,
-      ...(offer.billing === 'once' ? { priceValidUntil: LAUNCH_DATE } : {}),
       availability: 'https://schema.org/InStock',
-      description: `${offer.name}: ${formatPrice(offer.price)} ${billingWords(offer.billing)}`,
-      url: home,
-    },
-  };
+      description: `${plan.name}: ${formatPrice(plan.price)} ${billingWords(plan.billing)}`,
+      url: `${siteUrl}/pricing`,
+    }));
+  return offers.length ? { offers } : {};
 }
 
-export function structuredData(siteUrl: string): Record<string, unknown> {
+/** Path-aware structured data: shared brand nodes, one WebPage, breadcrumbs, and FAQ only on /faq. */
+export function structuredData(siteUrl: string, path = '/'): Record<string, unknown> {
   const home = `${siteUrl}/`;
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': `${home}#organization`,
-        name: BRAND,
-        url: home,
-        logo: `${siteUrl}/icon-512.png`,
-        sameAs: [TELEGRAM_URL],
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${home}#website`,
-        name: BRAND,
-        url: home,
-        inLanguage: 'en',
-        publisher: { '@id': `${home}#organization` },
-      },
-      {
-        '@type': 'SoftwareApplication',
-        '@id': `${home}#software`,
-        name: BRAND,
-        description: SITE_DESCRIPTION,
-        url: home,
-        applicationCategory: 'GameApplication',
-        applicationSubCategory: 'Leveling and accessibility tool for World of Warcraft',
-        operatingSystem: 'Windows',
-        image: `${siteUrl}${OG_IMAGE.path}`,
-        ...offerOf(home),
-        publisher: { '@id': `${home}#organization` },
-      },
-      {
-        '@type': 'FAQPage',
-        '@id': `${home}#faq`,
-        mainEntity: FAQ.map((item) => ({
-          '@type': 'Question',
-          name: item.q,
-          acceptedAnswer: { '@type': 'Answer', text: item.a },
-        })),
-      },
-    ],
-  };
+  const normalized = normalizePath(path);
+  const meta = routeMeta(normalized);
+  const pageUrl = `${siteUrl}${normalized}`;
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'Organization',
+      '@id': `${home}#organization`,
+      name: BRAND,
+      url: home,
+      logo: `${siteUrl}/icon-512.png`,
+      sameAs: [TELEGRAM_URL],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${home}#website`,
+      name: BRAND,
+      url: home,
+      inLanguage: 'en',
+      publisher: { '@id': `${home}#organization}` },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${home}#software`,
+      name: BRAND,
+      description: SITE_DESCRIPTION,
+      url: home,
+      applicationCategory: 'GameApplication',
+      applicationSubCategory: 'Leveling and accessibility tool for World of Warcraft',
+      operatingSystem: 'Windows',
+      image: `${siteUrl}${OG_IMAGE.path}`,
+      ...offerOf(siteUrl),
+      publisher: { '@id': `${home}#organization}` },
+    },
+    {
+      '@type': 'WebPage',
+      '@id': `${pageUrl}#webpage`,
+      url: pageUrl,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': `${home}#website` },
+      about: { '@id': `${home}#software` },
+      inLanguage: 'en',
+    },
+  ];
+
+  if (normalized !== '/') {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      '@id': `${pageUrl}#breadcrumbs`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: home },
+        { '@type': 'ListItem', position: 2, name: (meta.title.split('|')[0] ?? meta.title).trim(), item: pageUrl },
+      ],
+    });
+  }
+
+  if (normalized === '/faq') {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      mainEntity: FAQ.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a },
+      })),
+    });
+  }
+
+  return { '@context': 'https://schema.org', '@graph': graph };
 }
 
 export interface HeadOptions {
@@ -133,12 +156,15 @@ export interface HeadOptions {
   description?: string;
   /** The 404 page is kept out of search results and carries no structured data. */
   notFound?: boolean;
+  /** Private or utility pages such as /account stay out of search results. */
+  noindex?: boolean;
 }
 
 export function headTags(siteUrl: string, options: HeadOptions = {}): string {
   const path = options.path ?? '/';
-  const title = options.title ?? SITE_TITLE;
-  const description = options.description ?? SITE_DESCRIPTION;
+  const meta = routeMeta(path);
+  const title = options.title ?? meta.title;
+  const description = options.description ?? meta.description;
   const pageUrl = `${siteUrl}${path}`;
   const image = `${siteUrl}${OG_IMAGE.path}`;
   const tags = [
@@ -148,7 +174,9 @@ export function headTags(siteUrl: string, options: HeadOptions = {}): string {
     `<meta name="color-scheme" content="dark" />`,
     options.notFound
       ? `<meta name="robots" content="noindex" />`
-      : `<meta name="robots" content="index, follow, max-image-preview:large" />`,
+      : options.noindex
+        ? `<meta name="robots" content="noindex, follow" />`
+        : `<meta name="robots" content="index, follow, max-image-preview:large" />`,
     options.notFound ? '' : `<link rel="canonical" href="${esc(pageUrl)}" />`,
     `<link rel="icon" href="/favicon.ico" sizes="32x32" />`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
@@ -169,8 +197,9 @@ export function headTags(siteUrl: string, options: HeadOptions = {}): string {
     `<meta name="twitter:description" content="${esc(description)}" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
     `<meta name="twitter:image:alt" content="${esc(OG_IMAGE.alt)}" />`,
+    `<meta name="twitter:url" content="${esc(pageUrl)}" />`,
     `<script>${PREFS_SCRIPT}</script>`,
-    options.notFound ? '' : `<script type="application/ld+json">${scriptJson(structuredData(siteUrl))}</script>`,
+    options.notFound ? '' : `<script type="application/ld+json">${scriptJson(structuredData(siteUrl, path))}</script>`,
   ];
   return tags.filter(Boolean).join('\n    ');
 }

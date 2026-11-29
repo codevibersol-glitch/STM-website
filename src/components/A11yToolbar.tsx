@@ -101,6 +101,7 @@ export function A11yToolbar() {
                 <input
                   type="radio"
                   name={sizeName}
+                  data-pref="text"
                   value={s.value}
                   checked={prefs.text === s.value}
                   onChange={() => update({ text: s.value })}
@@ -112,7 +113,7 @@ export function A11yToolbar() {
           </div>
         </fieldset>
         <label className="a11y-switch">
-          <input type="checkbox" role="switch" checked={prefs.contrast} onChange={(e) => update({ contrast: e.target.checked })} />
+          <input type="checkbox" role="switch" data-pref="contrast" checked={prefs.contrast} onChange={(e) => update({ contrast: e.target.checked })} />
           <span className="a11y-switch-track" aria-hidden="true" />
           <span>High contrast</span>
         </label>
@@ -120,6 +121,7 @@ export function A11yToolbar() {
           <input
             type="checkbox"
             role="switch"
+            data-pref="motion"
             checked={reduced}
             onChange={(e) => setPrefs((p) => withReducedMotion(p, e.target.checked, system))}
           />
@@ -127,7 +129,7 @@ export function A11yToolbar() {
           <span>Reduce motion</span>
         </label>
         <label className="a11y-switch">
-          <input type="checkbox" role="switch" checked={prefs.font} onChange={(e) => update({ font: e.target.checked })} />
+          <input type="checkbox" role="switch" data-pref="font" checked={prefs.font} onChange={(e) => update({ font: e.target.checked })} />
           <span className="a11y-switch-track" aria-hidden="true" />
           <span>Dyslexia-friendly font</span>
         </label>
@@ -135,6 +137,7 @@ export function A11yToolbar() {
           <input
             type="checkbox"
             role="switch"
+            data-pref="sound"
             checked={sound}
             onChange={(e) => {
               setSound(e.target.checked);

@@ -55,7 +55,10 @@ app.use(
 );
 
 app.get('/health', (c) => c.json({ ok: true, service: 'stm-api' }));
-app.get('/admin/ui', (c) => c.html(adminUiHtml));
+app.get('/admin/ui', (c) => {
+  c.header('X-Robots-Tag', 'noindex, nofollow');
+  return c.html(adminUiHtml);
+});
 
 app.route('/auth', authRoutes);
 app.route('/checkout', checkoutRoutes);

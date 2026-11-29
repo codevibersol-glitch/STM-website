@@ -9,6 +9,7 @@ import { Wordmark } from './components/Wordmark';
 import { normalizePath } from './routes';
 
 export { PREFS_SCRIPT, headTags, resolveSiteUrl, structuredData } from './seo/head';
+export { INDEXABLE_ROUTES, ROUTE_META } from './routes';
 export { copyDeck } from './seo/copyDeck';
 export { TELEGRAM_URL, SITE_TITLE, OG_IMAGE } from './data/site';
 export { LAUNCH_DATE, formatDay } from './data/pricing';

@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { Account } from './Account';
 import { ForeverPlanner } from './ForeverPlanner';
-import { TrialOffer } from './TrialOffer';
 import { HowItWorks } from './HowItWorks';
 import { InstallGuide } from './InstallGuide';
 import { Characters, Commitment, Faq, Features, Feedback, Fighter, FloatingTelegram, Footer, Gallery, How, Pricing, Results, TimeBack, Versions, Who } from './Sections';
 import { WhatsNew } from './WhatsNew';
 import { Header } from './Header';
 import { Tabs } from './Tabs';
-import { SKIP_LINK } from '../data/copy';
+import { GUIDE_COPY, SKIP_LINK } from '../data/copy';
 import { SHOTS } from '../data/shots';
+import { normalizePath } from '../routes';
 
 /** The frame every page shares: skip link, the same site nav, main, footer. */
 export function PageShell({ path, children }: { path: string; children: ReactNode }) {
@@ -44,9 +44,9 @@ export function TalentsPage({ path }: { path: string }) {
       <section id="talents" className="section" aria-labelledby="talents-title">
         <div className="wrap">
           <p className="eyebrow">Talents</p>
-          <h2 id="talents-title" className="section-title">
+          <h1 id="talents-title" className="section-title">
             WoW Forever talent calculator
-          </h2>
+          </h1>
           <p className="section-intro">
             Spend points for every class, on Horde and Alliance. The row rules and the point cap are the ones in the Forever client. A link shares the build. Leveling orders are the plans people saved most often, not a measured route.
           </p>
@@ -98,7 +98,6 @@ export function PricingPage({ path }: { path: string }) {
   return (
     <PageShell path={path}>
       <Pricing />
-      <TrialOffer />
     </PageShell>
   );
 }
@@ -135,7 +134,7 @@ export function ResultsPage({ path }: { path: string }) {
 export function GuidePage({ path }: { path: string }) {
   const tabs = [
     { id: 'guide-versions', label: 'Versions', panel: <Versions /> },
-    { id: 'guide-install', label: 'Install', panel: <InstallGuide /> },
+    { id: 'guide-install', label: 'Install', panel: <InstallGuide standalone={false} /> },
     { id: 'guide-who', label: 'Who', panel: <Who /> },
     { id: 'guide-how', label: 'How', panel: <How /> },
     { id: 'guide-features', label: 'Features', panel: <Features /> },
@@ -145,11 +144,33 @@ export function GuidePage({ path }: { path: string }) {
   ];
   return (
     <PageShell path={path}>
-      <section className="section section-tight">
+      <section className="section section-tight" aria-labelledby="guide-title">
         <div className="wrap">
+          <header className="section-head">
+            <p className="eyebrow">{GUIDE_COPY.eyebrow}</p>
+            <h1 id="guide-title" className="section-title">{GUIDE_COPY.title}</h1>
+            <p className="section-intro">{GUIDE_COPY.intro}</p>
+          </header>
           <Tabs label="The guide" tabs={tabs} />
         </div>
       </section>
     </PageShell>
   );
+}
+
+/** The client and server use the same route map; only the client loads this module on demand. */
+export function RoutePage({ path }: { path: string }) {
+  const route = normalizePath(path);
+  if (route === '/play') return <PlayPage path={route} />;
+  if (route === '/talents') return <TalentsPage path={route} />;
+  if (route === '/new') return <NewPage path={route} />;
+  if (route === '/install') return <InstallPage path={route} />;
+  if (route === '/builder') return <BuilderPage path={route} />;
+  if (route === '/characters') return <CharactersPage path={route} />;
+  if (route === '/pricing') return <PricingPage path={route} />;
+  if (route === '/account') return <AccountPage path={route} />;
+  if (route === '/faq') return <FaqPage path={route} />;
+  if (route === '/results') return <ResultsPage path={route} />;
+  if (route === '/guide') return <GuidePage path={route} />;
+  return <PlayPage path="/play" />;
 }

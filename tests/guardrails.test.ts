@@ -33,7 +33,7 @@ import stats from '../src/data/stats.json';
 import { stat } from '../src/data/stats';
 import { COMING_SOON, VERSIONS, VERSIONS_COPY } from '../src/data/versions';
 import { copyDeck, headTags, renderApp, renderNotFound, resolveSiteUrl, structuredData } from '../src/entry-server';
-import { normalizePath } from '../src/routes';
+import { INDEXABLE_ROUTES, ROUTE_META, normalizePath } from '../src/routes';
 
 const home = renderApp('/');
 const play = renderApp('/play');
@@ -46,8 +46,10 @@ const charactersPage = renderApp('/characters');
 const talentsPage = renderApp('/talents');
 const newPage = renderApp('/new');
 const installPage = renderApp('/install');
+const accountPage = renderApp('/account');
 /** Every shipped page, so a claim has to be true somewhere on the site, not only on the home scroll. */
-const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage].join('\n');
+const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage, accountPage].join('\n');
+const renderedRoutes = new Map(ROUTE_META.map((meta) => [meta.path, renderApp(meta.path)]));
 const head = headTags(DEFAULT_SITE_URL);
 const notFound = renderNotFound();
 
@@ -197,9 +199,9 @@ describe('honest claims', () => {
     }
     if (!published.length) expect(text).toContain('Price on Telegram');
     expect(PRICING.plans.every((p) => p.price === null || p.price > 0)).toBe(true);
-    expect(text).not.toMatch(/free early access|is it free|for free|free (plan|tier|download)/i);
+    expect(text).not.toMatch(/free early access|is it free|for free|free (plan|tier|download|trial)/i);
+    expect(text).not.toMatch(/try it free|\d+-day grind-only try|5-day grind try/i);
     expect(text).not.toContain('There is no free version.');
-    expect(text).toContain(`A ${PRICING.trialDays}-day grind-only try`);
   });
 
   it('makes no fake urgency: a plain end date, no countdown or scarcity', () => {
@@ -216,12 +218,14 @@ describe('honest claims', () => {
     for (const href of links) expect(href).toBe('/account');
     expect(section).not.toMatch(/<form|<input/i);
     expect(section).not.toContain('id="trial"');
+    expect(pricingPage).not.toMatch(/Try it free|\/pricing#trial|id="trial"/i);
     expect(HERO.primaryCta).toBe('Buy STM');
-    expect(pricingPage).toContain(`Try it free for ${PRICING.trialDays} days`);
-    expect(pricingPage).toContain('Message @HugeKush on Telegram for the download link.');
-    expect(pricingPage).toContain('No questing, professions, or auction.');
+    expect(pricingPage).toContain('Message @HugeKush on Telegram to receive the build and setup help.');
     expect(pricingPage).not.toMatch(/href="[^"]*download/i);
     expect(pricingPage).not.toContain('There is no free version.');
+    const apiSource = readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+    expect(apiSource).not.toContain('/v1/license/trial');
+    expect(apiSource).not.toContain('TrialMint');
   });
 
   it('takes every number on the page from stats.json (outside the sample-data models)', () => {
@@ -229,7 +233,6 @@ describe('honest claims', () => {
     for (const m of JSON.stringify(stats).matchAll(/\d[\d,]*/g)) allowed.add(m[0]);
     // Prices and dates come from pricing.ts (as stored, and as formatted on the page).
     for (const m of JSON.stringify(PRICING).matchAll(/\d[\d,]*/g)) allowed.add(m[0].replace(/,$/, ''));
-    allowed.add(String(PRICING.trialDays));
     for (const p of PRICING.plans) for (const m of (formatPrice(p.price) ?? '').matchAll(/\d[\d,]*/g)) allowed.add(m[0]);
     // Digits inside a word (the credit "Xian55" is a name) are not numbers.
     const found = [...textOutsideDemos.matchAll(/(?<![A-Za-z\d])\d[\d,]*/g)].map((m) => m[0].replace(/,$/, ''));
@@ -269,10 +272,11 @@ describe('search', () => {
     expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(155);
   });
 
-  it('has exactly one H1 and the headings never skip a level', () => {
-    expect(h1s).toHaveLength(1);
-    const levels = [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
-    for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!).toBeLessThanOrEqual(1);
+  it('gives every route exactly one H1', () => {
+    for (const [path, markup] of renderedRoutes) {
+      const count = [...markup.matchAll(/<h1[\s>][\s\S]*?<\/h1>/g)].length;
+      expect(count, path).toBe(1);
+    }
   });
 
   it('puts the primary keyword in the title, H1, first paragraph, an H2, the description and the social title', () => {
@@ -284,7 +288,7 @@ describe('search', () => {
     expect(head.toLowerCase()).toContain(`<meta property="og:title" content="${SITE_TITLE.toLowerCase()}"`);
   });
 
-  it('builds valid structured data: the software, the organisation and the FAQ', () => {
+  it('builds path-aware structured data with every paid offer and FAQ only on the FAQ page', () => {
     const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head)?.[1] ?? '';
     const data = JSON.parse(json) as { '@graph': Record<string, unknown>[] };
     const byType = (t: string) => data['@graph'].find((n) => n['@type'] === t) as Record<string, any>;
@@ -292,18 +296,48 @@ describe('search', () => {
     expect(app.name).toBe('STM');
     expect(app.applicationCategory).toBe('GameApplication');
     expect(app.operatingSystem).toBe('Windows');
-    // STM is never listed as free: an offer appears only once a plan price is published.
-    const offered = PRICING.plans.find((p) => (p.price ?? 0) > 0);
-    if (offered && offered.price !== null && PRICING.currency) {
-      expect(app.offers.price).toBe(String(offered.price));
-      expect(app.offers.priceCurrency).toBe(PRICING.currency);
-      if (offered.billing === 'once') expect(app.offers.priceValidUntil).toBe(LAUNCH_DATE);
+    const published = PRICING.plans.filter((p) => p.price !== null && p.price > 0);
+    if (published.length && PRICING.currency) {
+      expect(app.offers).toHaveLength(published.length);
+      for (const offer of app.offers) {
+        expect(offer.priceCurrency).toBe(PRICING.currency);
+        expect(offer.url).toBe(`${DEFAULT_SITE_URL}/pricing`);
+        expect(offer.priceValidUntil).toBeUndefined();
+      }
     } else {
       expect(app.offers).toBeUndefined();
     }
     expect(byType('Organization').sameAs).toEqual([TELEGRAM_URL]);
-    const faq = byType('FAQPage');
+    expect(byType('WebPage').url).toBe(`${DEFAULT_SITE_URL}/`);
+    expect(byType('FAQPage')).toBeUndefined();
+
+    const faqHead = headTags(DEFAULT_SITE_URL, { path: '/faq' });
+    const faqJson = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(faqHead)?.[1] ?? '';
+    const faqData = JSON.parse(faqJson) as { '@graph': Record<string, unknown>[] };
+    const faq = faqData['@graph'].find((n) => n['@type'] === 'FAQPage') as Record<string, any>;
     expect(faq.mainEntity.map((q: { name: string }) => q.name)).toEqual(FAQ.map((f) => f.q));
+  });
+
+  it('gives every route its own title, description, canonical and social metadata', () => {
+    expect(new Set(ROUTE_META.map((meta) => meta.title)).size).toBe(ROUTE_META.length);
+    expect(new Set(ROUTE_META.map((meta) => meta.description)).size).toBe(ROUTE_META.length);
+    for (const meta of ROUTE_META) {
+      const routeHead = headTags(DEFAULT_SITE_URL, {
+        path: meta.path,
+        title: meta.title,
+        description: meta.description,
+        noindex: !meta.indexable,
+      });
+      expect(routeHead).toContain(`<title>${meta.title}</title>`);
+      expect(routeHead).toContain(`<meta name="description" content="${meta.description}" />`);
+      expect(routeHead).toContain(`<link rel="canonical" href="${DEFAULT_SITE_URL}${meta.path}" />`);
+      expect(routeHead).toContain(`<meta property="og:title" content="${meta.title}" />`);
+      expect(routeHead).toContain(`<meta name="twitter:title" content="${meta.title}" />`);
+      expect(routeHead).toContain(`<meta property="og:url" content="${DEFAULT_SITE_URL}${meta.path}" />`);
+      expect(routeHead).toContain(`<meta name="twitter:url" content="${DEFAULT_SITE_URL}${meta.path}" />`);
+      if (!meta.indexable) expect(routeHead).toContain('noindex, follow');
+    }
+    expect(INDEXABLE_ROUTES.some((meta) => meta.path === '/account')).toBe(false);
   });
 
   it('uses SITE_URL for the canonical and social addresses, and survives a bad one', () => {

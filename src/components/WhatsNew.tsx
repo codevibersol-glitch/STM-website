@@ -48,6 +48,7 @@ export function WhatsNew() {
           <figcaption>Trailer made with AI (Grok Imagine). Not gameplay. STM is not affiliated with Blizzard Entertainment.</figcaption>
         </figure>
         <SectionHead
+          as="h1"
           id="whats-new-title"
           eyebrow="What's new"
           title="The WoW Forever update"

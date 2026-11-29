@@ -81,7 +81,10 @@ export function HeroFilm() {
           <source src={FILM} type="video/mp4" />
         </video>
       ) : (
-        <img className="hero-film-frame film-still" src={POSTER} width={960} height={540} alt="AI trailer still: a host under the STM wordmark. Not gameplay." />
+        <picture className="hero-film-picture">
+          <source type="image/avif" srcSet="/media/hero-film-poster.avif" />
+          <img className="hero-film-frame film-still" src={POSTER} width={960} height={540} alt="AI trailer still: a host under the STM wordmark. Not gameplay." loading="lazy" />
+        </picture>
       )}
       <div className="hero-film-controls">
         {showFilm && !paused ? (

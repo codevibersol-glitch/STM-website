@@ -37,7 +37,7 @@ _The site_ - Each part of STM is its own page. Pick one and stay there.
 - **Characters** (/characters) - Gear, talents and spells, the way the dashboard shows them.
 - **Install** (/install) - STM-Setup.exe on Windows, including the unsigned-publisher warning.
 - **Results** (/results) - The measured hours, XP and kills. Nothing promised.
-- **Pricing** (/pricing) - Three plans, or a 5-day grind try. Create an account to pay; the build still comes on Telegram.
+- **Pricing** (/pricing) - Choose FLEX, GO or Founder. Create an account to pay; the build still comes on Telegram.
 - **Questions** (/faq) - What STM does, the account risk, and how buying works.
 - **Guide** (/guide) - Who it is for, WoW Forever, how to install, and how to send feedback.
 
@@ -193,7 +193,7 @@ _Time back_ - Levels 1 to 39 took STM about 150 hours of play on one Warrior. Th
 
 ## Get STM: three plans, launch day
 
-_Pricing_ - STM is paid software. FLEX is grind-only; GO and Founder unlock professions and the rest. A 5-day grind-only try is on this page. Create an account, pay with card or crypto, then receive the build on Telegram with your license key.
+_Pricing_ - STM is paid software. FLEX is grind-only; GO and Founder unlock professions and the rest. Create an account, pay with card or crypto, then receive the build on Telegram with your license key.
 
 - **FLEX** (From 4 November 2026): €19 a month. Grind only: walk, fight, loot, sell, repair. No professions or extras. Button: Get FLEX
 - **GO** (From 4 November 2026): €45 a month. Full access: grinding plus professions, gathering and crafting. Button: Get GO
@@ -247,7 +247,7 @@ STM is in beta: it already runs and plays, and we are still improving it. It is 
 
 **How much does it cost, and how do I pay?**
 
-STM is paid. FLEX is €19 (a month) for grind only: walking, combat, loot, sell and repair — no professions. GO is €45 (a month) for full access including professions, gathering and crafting. FOUNDER is €250 (one-time) for the same full access plus future access. You create an account on this site, pay with card (Stripe) or crypto to our BTC/ETH/BNB/SOL wallets (include the payment reference), then message @HugeKush on Telegram to receive the build. The license key on your account page unlocks the running bot. A 5-day grind-only try is on the pricing page. It includes talents and stops after those days. It does not include questing, professions, or the auction.
+STM is paid. FLEX is €19 (a month) for grind only: walking, combat, loot, sell and repair — no professions. GO is €45 (a month) for full access including professions, gathering and crafting. FOUNDER is €250 (one-time) for the same full access plus future access. You create an account on this site, pay with card (Stripe) or crypto to our BTC/ETH/BNB/SOL wallets (include the payment reference), then message @HugeKush on Telegram to receive the build. The license key on your account page unlocks the running bot.
 
 **How do I give feedback?**
 

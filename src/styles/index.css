@@ -204,6 +204,14 @@ html[data-font="dyslexic"] {
     display: none !important;
   }
 
+  /* Progressive-enhancement roots: the wrapper must not change grid or sticky layout. */
+  #header-island,
+  #map-island,
+  #film-island,
+  #telegram-island {
+    display: contents;
+  }
+
   .icon {
     width: 1.25em;
     height: 1.25em;
@@ -271,19 +279,18 @@ html[data-font="dyslexic"] {
   }
   .btn-gold {
     color: var(--c-accent-ink);
-    background: linear-gradient(180deg, #f8e7b0 0%, #e8c56a 46%, #c9963a 100%);
+    border-color: #f3e2a8;
+    background: linear-gradient(180deg, #f8e7b0 0%, #e8c56a 52%, #c9963a 100%);
     box-shadow:
-      0 0 0 1px #6e5216,
-      0 0 22px rgb(232 197 106 / 0.55),
-      0 12px 28px -10px rgb(232 197 106 / 0.7);
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      0 10px 24px -14px rgb(232 197 106 / 0.85);
   }
   .btn-gold:hover {
     color: var(--c-accent-ink);
-    background: linear-gradient(180deg, #fff6d2 0%, #f0d48a 46%, #d4a64a 100%);
+    background: linear-gradient(180deg, #fff6d2 0%, #f0d48a 52%, #d4a64a 100%);
     box-shadow:
-      0 0 0 1px #f3e2a8,
-      0 0 32px rgb(255 220 140 / 0.8),
-      0 16px 36px -8px rgb(232 197 106 / 0.85);
+      inset 0 1px 0 rgb(255 255 255 / 0.65),
+      0 14px 30px -14px rgb(232 197 106 / 0.95);
   }
   .btn-ghost {
     color: var(--c-text);
@@ -706,8 +713,8 @@ html[data-font="dyslexic"] {
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgb(7 17 28 / 0.92) 0%, rgb(7 17 28 / 0.72) 30%, rgb(7 17 28 / 0.22) 54%, rgb(7 17 28 / 0) 72%),
-      linear-gradient(180deg, rgb(7 17 28 / 0.2) 0%, rgb(7 17 28 / 0) 24%, rgb(7 17 28 / 0.45) 78%, var(--c-ink) 100%);
+      linear-gradient(90deg, rgb(7 17 28 / 0.97) 0%, rgb(7 17 28 / 0.86) 34%, rgb(7 17 28 / 0.38) 58%, rgb(7 17 28 / 0) 76%),
+      linear-gradient(180deg, rgb(7 17 28 / 0.28) 0%, rgb(7 17 28 / 0) 24%, rgb(7 17 28 / 0.55) 78%, var(--c-ink) 100%);
   }
   .hero-canvas {
     mix-blend-mode: screen;
@@ -718,8 +725,8 @@ html[data-font="dyslexic"] {
     }
     .hero-vignette {
       background:
-        linear-gradient(90deg, rgb(7 17 28 / 0.9) 0%, rgb(7 17 28 / 0.62) 48%, rgb(7 17 28 / 0.28) 100%),
-        linear-gradient(180deg, rgb(7 17 28 / 0.15) 0%, rgb(7 17 28 / 0.35) 40%, var(--c-ink) 100%);
+        linear-gradient(90deg, rgb(7 17 28 / 0.95) 0%, rgb(7 17 28 / 0.78) 58%, rgb(7 17 28 / 0.4) 100%),
+        linear-gradient(180deg, rgb(7 17 28 / 0.2) 0%, rgb(7 17 28 / 0.45) 42%, var(--c-ink) 100%);
     }
   }
   /* High contrast: black behind the words, no picture under them. */
@@ -744,6 +751,8 @@ html[data-font="dyslexic"] {
     }
   }
   .hero-copy {
+    position: relative;
+    z-index: 2;
     max-width: 46rem;
   }
   .hero-caption {
@@ -774,6 +783,9 @@ html[data-font="dyslexic"] {
     margin: 1rem 0 0;
     max-width: 100%;
     min-width: 0;
+  }
+  .hero-film-picture {
+    display: block;
   }
   .hero-film-frame {
     display: block;
@@ -938,10 +950,15 @@ html[data-font="dyslexic"] {
   .hero-lead {
     max-width: 36rem;
     margin: 0 0 2rem;
-    color: var(--c-muted);
+    color: #f6f1e6;
     font-size: 1.16rem;
+    line-height: 1.6;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 0.72);
   }
   @media (max-width: 47.99rem) {
+    .hero-film-controls {
+      display: none;
+    }
     .hero-copy {
       display: flex;
       flex-direction: column;
@@ -953,35 +970,47 @@ html[data-font="dyslexic"] {
     }
     .hero-title {
       order: 2;
-      margin: 0.4rem 0;
-      font-size: 1.42rem;
-      line-height: 1.14;
+      margin: 0.65rem 0;
+      font-size: clamp(1.8rem, 7vw, 2.35rem);
+      line-height: 1.12;
     }
-    #updates {
+    .hero-lead {
       order: 3;
+      margin: 0 0 1.15rem;
+      font-size: 1.04rem;
+      line-height: 1.55;
     }
     .hero-ctas {
       order: 4;
     }
-    .hero-lead {
-      order: 5;
-      margin: 0.9rem 0 0;
-      font-size: 1.02rem;
-    }
-    .hero-secondary {
-      order: 6;
-      align-self: flex-start;
-    }
     .trust {
-      order: 7;
+      order: 5;
     }
     .proof {
-      order: 8;
+      order: 6;
     }
     .hero-caption {
-      order: 9;
+      order: 7;
       margin-top: 1.1rem;
       text-align: left;
+    }
+    #updates {
+      order: 3;
+    }
+    #updates ~ .hero-lead {
+      order: 4;
+    }
+    #updates ~ .hero-ctas {
+      order: 5;
+    }
+    #updates ~ .trust {
+      order: 6;
+    }
+    #updates ~ .proof {
+      order: 7;
+    }
+    #updates ~ .hero-caption {
+      order: 8;
     }
   }
   @media (min-width: 48rem) {
@@ -1012,13 +1041,9 @@ html[data-font="dyslexic"] {
       grid-row: 4;
     }
     .hero-ctas {
-      grid-column: 1;
+      grid-column: 1 / -1;
       grid-row: 4;
-    }
-    .hero-secondary {
-      grid-column: 2;
-      grid-row: 4;
-      justify-self: start;
+      justify-content: flex-start;
     }
     .trust {
       grid-row: 5;
@@ -1027,8 +1052,7 @@ html[data-font="dyslexic"] {
       grid-row: 6;
     }
     /* When the email form is on, it takes the row and the buttons move down. */
-    #updates ~ .hero-ctas,
-    #updates ~ .hero-secondary {
+    #updates ~ .hero-ctas {
       grid-row: 5;
     }
     #updates ~ .trust {
@@ -2872,28 +2896,23 @@ html[data-font="dyslexic"] {
   .card,
   .plan,
   .faq details,
-  .art-frame,
-  #trial .wrap {
-    border: 1px solid rgb(212 175 90 / 0.55);
-    border-radius: 0.35rem;
+  .art-frame {
+    border: 1px solid rgb(212 175 90 / 0.5);
+    border-radius: 0.65rem;
     background:
-      radial-gradient(120% 80% at 0% 0%, rgb(243 226 168 / 0.07), transparent 42%),
-      repeating-linear-gradient(0deg, rgb(243 226 168 / 0.025) 0 1px, transparent 1px 4px),
-      linear-gradient(180deg, #13283f, #0c1a2c);
+      radial-gradient(120% 80% at 0% 0%, rgb(243 226 168 / 0.06), transparent 46%),
+      linear-gradient(180deg, #14283f, #0c1a2c);
     box-shadow:
-      inset 0 0 0 1px rgb(243 226 168 / 0.16),
-      inset 0 0 0 5px rgb(8 16 28 / 0.45),
-      inset 0 0 0 6px rgb(201 162 55 / 0.32),
-      0 22px 44px -28px rgb(0 0 0 / 0.85);
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 20px 42px -30px rgb(0 0 0 / 0.9);
   }
   .card:hover,
   .plan:hover {
-    border-color: rgb(243 226 168 / 0.85);
+    border-color: rgb(243 226 168 / 0.82);
     box-shadow:
-      inset 0 0 0 1px rgb(243 226 168 / 0.28),
-      inset 0 0 0 5px rgb(8 16 28 / 0.45),
-      inset 0 0 0 6px rgb(232 197 106 / 0.62),
-      0 0 28px rgb(232 197 106 / 0.28);
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 24px 48px -30px rgb(0 0 0 / 0.95),
+      0 0 24px -18px rgb(232 197 106 / 0.45);
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     html:not([data-motion='reduce']) .card:hover {
@@ -2939,11 +2958,10 @@ html[data-font="dyslexic"] {
     width: 100%;
   }
   .plan-highlight {
+    border-color: rgb(243 226 168 / 0.85);
     box-shadow:
-      inset 0 0 0 1px rgb(243 226 168 / 0.4),
-      inset 0 0 0 5px rgb(8 16 28 / 0.4),
-      inset 0 0 0 6px rgb(243 226 168 / 0.7),
-      0 0 36px rgb(232 197 106 / 0.28);
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 24px 54px -32px rgb(232 197 106 / 0.5);
   }
   .faq details[open] {
     border-color: rgb(232 197 106 / 0.75);
@@ -2953,11 +2971,7 @@ html[data-font="dyslexic"] {
     font-family: var(--f-display);
     letter-spacing: 0.01em;
   }
-  #trial .wrap {
-    padding: 1.6rem 1.35rem 1.4rem;
-  }
-  html[data-contrast='high'] .art-frame,
-  html[data-contrast='high'] #trial .wrap {
+  html[data-contrast='high'] .art-frame {
     border: 2px solid #fff;
     background: #000;
     box-shadow: none;

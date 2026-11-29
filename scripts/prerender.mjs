@@ -55,49 +55,21 @@ for (const m of stylesheetLinks) await rm(join(dist, 'assets', m[1]));
 const page = withPreloads(withStyle).replace('<!--app-html-->', ssr.renderApp());
 await writeFile(join(dist, 'index.html'), page);
 
-// The section pages: each one renders its own section, with its own title and description.
-const pageMeta = {
-  '/play': {
-    title: 'Play · STM',
-    description: 'Working models of how STM plays: the route, the score, the map, the dashboard, the fight review and Telegram.',
-  },
-  '/talents': {
-    title: 'Talents · STM',
-    description: 'WoW Forever talent calculator for all nine classes. Share a build. Leveling orders are planner popularity, not a measured route.',
-  },
-  '/new': {
-    title: "What's new · STM",
-    description: 'The STM update for WoW Forever: auto talents, a plan builder, the Windows installer, quest routes and profession pairs.',
-  },
-  '/install': {
-    title: 'Install · STM',
-    description: 'How to run STM-Setup.exe on Windows, including the unsigned-publisher warning, administrator rights and the first launch.',
-  },
-  '/builder': {
-    title: 'Builder · STM',
-    description: 'Turn a free warrior or rogue figure and name a vanilla armour set. The figure is not a World of Warcraft model.',
-  },
-  '/characters': { title: 'Characters · STM', description: 'Character models in STM: gear, talents and spells, shown live on the dashboard of the WoW accessibility addon and leveling tool.' },
-  '/pricing': { title: 'Pricing · STM', description: 'The STM plans: FLEX, GO and Founder, from the basic bot features to full access. Pay with card or crypto.' },
-  '/account': { title: 'Account · STM', description: 'Create an STM account, pay with Stripe or crypto, and copy your license key.' },
-  '/faq': { title: 'FAQ · STM', description: 'The STM FAQ: what the addon is, how it plays, what it costs, how to buy and how to give feedback.' },
-  '/results': { title: 'Results · STM', description: 'The measured results of STM: XP per hour, hours of play, kills and analysed deaths in WoW.' },
-  '/guide': {
-    title: 'Guide · STM',
-    description: 'Who STM is for, how it plays WoW Forever, how to install it, and how the accessibility addon and leveling tool helps.',
-  },
-};
-const withHead = (html, meta, path) =>
-  html
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${meta.title}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${meta.description}$2`)
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${siteUrl}${path}$2`)
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${siteUrl}${path}$2`)
-    .replace(/(<meta name="twitter:url" content=")[^"]*(")/, `$1${siteUrl}${path}$2`);
+// The section pages: one metadata source drives titles, descriptions, canonicals, social cards,
+// structured data and robots. Replacing the whole generated head avoids route-specific OG drift.
+const defaultHead = ssr.headTags(siteUrl);
 const base = withPreloads(withStyle);
-for (const [route, meta] of Object.entries(pageMeta)) {
-  const html = base.replace('<!--app-html-->', ssr.renderApp(route));
-  await writeFile(join(dist, `${route.slice(1)}.html`), withHead(html, meta, route));
+if (!base.includes(defaultHead)) throw new Error('dist/index.html is missing the generated default head.');
+for (const meta of ssr.ROUTE_META) {
+  if (meta.path === '/') continue;
+  const head = ssr.headTags(siteUrl, {
+    path: meta.path,
+    title: meta.title,
+    description: meta.description,
+    noindex: !meta.indexable,
+  });
+  const html = base.replace(defaultHead, head).replace('<!--app-html-->', ssr.renderApp(meta.path));
+  await writeFile(join(dist, `${meta.path.slice(1)}.html`), html);
 }
 
 // 404.html - the same styles, no scripts but the settings one.
@@ -124,28 +96,24 @@ const notFound = `<!doctype html>
 `;
 await writeFile(join(dist, '404.html'), notFound);
 
-// sitemap.xml and robots.txt
-const today = new Date().toISOString().slice(0, 10);
+// sitemap.xml and robots.txt. Private/account/API routes are deliberately absent.
+const xml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 await writeFile(
   join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${siteUrl}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-${Object.keys(pageMeta).map((route) => `  <url>
-    <loc>${siteUrl}${route}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+${ssr.INDEXABLE_ROUTES.map((meta) => `  <url>
+    <loc>${xml(`${siteUrl}${meta.path}`)}</loc>
+    <changefreq>${meta.path === '/' ? 'weekly' : 'monthly'}</changefreq>
+    <priority>${meta.priority.toFixed(1)}</priority>
   </url>`).join('\n')}
 </urlset>
 `,
 );
-await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+await writeFile(
+  join(dist, 'robots.txt'),
+  `User-agent: *\nAllow: /\nDisallow: /account\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+);
 
 // _headers - the only inline script allowed is the settings one, by its hash.
 // The email form is off, so Klaviyo's hosts are not allowed.

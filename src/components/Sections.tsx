@@ -45,6 +45,7 @@ interface SectionHeadProps {
   eyebrow: string;
   title: string;
   intro?: string;
+  as?: 'h1' | 'h2';
 }
 
 const FIGHTER_TABS = [
@@ -55,13 +56,14 @@ const FIGHTER_TABS = [
 ] as const;
 type FighterTabId = (typeof FIGHTER_TABS)[number]['id'];
 
-export function SectionHead({ id, eyebrow, title, intro }: SectionHeadProps) {
+export function SectionHead({ id, eyebrow, title, intro, as = 'h2' }: SectionHeadProps) {
+  const Heading = as;
   return (
     <div className="section-head" data-reveal>
       <p className="eyebrow">{eyebrow}</p>
-      <h2 id={id} className="section-title">
+      <Heading id={id} className="section-title">
         {title}
-      </h2>
+      </Heading>
       {intro ? <p className="section-intro">{intro}</p> : null}
     </div>
   );
@@ -88,7 +90,7 @@ function ProofLine() {
 export function Hero() {
   return (
     <section id="top" className="hero" aria-labelledby="hero-title">
-      <MapHero />
+      <div id="map-island"><MapHero /></div>
       <Embers />
       <div className="wrap hero-inner">
         <div className="hero-copy">
@@ -107,13 +109,10 @@ export function Hero() {
             <a href="/account" className="btn btn-gold btn-lg">
               {HERO.primaryCta}
             </a>
-            <a href="/pricing#trial" className="btn btn-ghost btn-lg">
-              Try it free for {PRICING.trialDays} days
+            <a href="/play" className="btn btn-ghost btn-lg">
+              {HERO.secondaryCta}
             </a>
           </div>
-          <a className="btn btn-ghost btn-lg hero-secondary" href="/play">
-            {HERO.secondaryCta}
-          </a>
           <ul className="trust" aria-label="At a glance">
             {HERO.trust.map((t) => (
               <li key={t}>{t}</li>
@@ -122,7 +121,7 @@ export function Hero() {
           <ProofLine />
           <p className="hero-caption">{HERO.caption}</p>
         </div>
-        <HeroFilm />
+        <div id="film-island"><HeroFilm /></div>
       </div>
     </section>
   );
@@ -358,7 +357,7 @@ export function Results() {
   return (
     <section id="results" className="section" aria-labelledby="results-title">
       <div className="wrap">
-        <SectionHead id="results-title" eyebrow={RESULTS_COPY.eyebrow} title={RESULTS_COPY.title} intro={RESULTS_COPY.intro} />
+        <SectionHead as="h1" id="results-title" eyebrow={RESULTS_COPY.eyebrow} title={RESULTS_COPY.title} intro={RESULTS_COPY.intro} />
         <p className="measured" data-reveal>
           <Icon name="shield" />
           <span>All numbers: {RESULTS_LABEL}.</span>
@@ -434,7 +433,7 @@ export function Pricing() {
   return (
     <section id="pricing" className="section" aria-labelledby="pricing-title">
       <div className="wrap">
-        <SectionHead id="pricing-title" eyebrow={PRICING_COPY.eyebrow} title={PRICING_COPY.title} intro={PRICING_COPY.intro} />
+        <SectionHead as="h1" id="pricing-title" eyebrow={PRICING_COPY.eyebrow} title={PRICING_COPY.title} intro={PRICING_COPY.intro} />
         <ul className="plans">
           {PRICING.plans.map((p) => {
             const price = formatPrice(p.price);
@@ -517,7 +516,7 @@ export function Fighter() {
   return (
     <section id="fighter" className="section" aria-labelledby="fighter-title">
       <div className="wrap">
-        <SectionHead id="fighter-title" eyebrow={FIGHTER.eyebrow} title={FIGHTER.title} intro={FIGHTER.intro} />
+        <SectionHead as="h1" id="fighter-title" eyebrow={FIGHTER.eyebrow} title={FIGHTER.title} intro={FIGHTER.intro} />
         <div className="fighter" data-reveal>
           <FighterScene specId={specId} tierSetId={tierSet.id} />
           <div className="fighter-tabs" role="tablist" aria-label="The fighter build">
@@ -592,6 +591,7 @@ export function Characters() {
     <section id="characters" className="section" aria-labelledby="characters-title">
       <div className="wrap">
         <SectionHead
+          as="h1"
           id="characters-title"
           eyebrow="Characters"
           title="Your character on the dashboard"
@@ -644,7 +644,7 @@ export function Faq() {
   return (
     <section id="faq" className="section" aria-labelledby="faq-title">
       <div className="wrap">
-        <SectionHead id="faq-title" eyebrow={FAQ_COPY.eyebrow} title={FAQ_COPY.title} />
+        <SectionHead as="h1" id="faq-title" eyebrow={FAQ_COPY.eyebrow} title={FAQ_COPY.title} />
         <div className="faq">
           {FAQ.map((item) => (
             // The risk answer starts open: nobody should have to click to learn it.

@@ -24,7 +24,7 @@ export function HowItWorks() {
   return (
     <section id="how-it-works" className="section" aria-labelledby="how-it-works-title">
       <div className="wrap">
-        <SectionHead id="how-it-works-title" eyebrow={HOW_COPY.eyebrow} title={HOW_COPY.title} intro={HOW_COPY.intro} />
+        <SectionHead as="h1" id="how-it-works-title" eyebrow={HOW_COPY.eyebrow} title={HOW_COPY.title} intro={HOW_COPY.intro} />
 
         <ol className="loop" aria-label={HOW_COPY.loopLabel}>
           {LOOP.map((step) => (

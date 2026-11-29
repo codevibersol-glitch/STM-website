@@ -1,17 +1,9 @@
-/** stm-api base URL. Override with VITE_API_URL at build time (production: `/api`). */
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || 'http://localhost:8787';
+/** stm-api base URL. Production uses the same-origin Netlify Function; local dev can override it. */
+export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
+  (import.meta.env.DEV ? 'http://localhost:8787' : '/api');
 
 export type PlanId = 'flex' | 'go' | 'founder';
 export type CryptoAsset = 'btc' | 'eth' | 'bnb' | 'sol';
-
-export type TrialMint = {
-  ok: true;
-  key: string;
-  plan: 'trial';
-  days: number;
-  expiresAt: string | null;
-  expired: boolean;
-};
 
 export type Entitlement = {
   active: boolean;
@@ -80,8 +72,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ plan, asset }),
     }),
-  trial: (email: string) =>
-    req<TrialMint>('/v1/license/trial', { method: 'POST', body: JSON.stringify({ email }) }),
   cryptoPending: () =>
     req<{
       payments: Array<{

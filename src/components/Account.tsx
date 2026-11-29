@@ -161,8 +161,10 @@ export function Account() {
 
   if (!loaded) {
     return (
-      <section id="account" className="section">
+      <section id="account" className="section" aria-labelledby="account-title">
         <div className="wrap">
+          <p className="eyebrow">Account</p>
+          <h1 id="account-title" className="section-title">Account and STM key</h1>
           <p className="section-intro">Loading account…</p>
         </div>
       </section>
@@ -249,9 +251,13 @@ export function Account() {
             <p>
               {entitlement.plan === 'founder'
                 ? 'Lifetime access'
-                : entitlement.currentPeriodEnd
-                  ? `Renews / ends ${new Date(entitlement.currentPeriodEnd).toLocaleString()}`
-                  : null}
+                : entitlement.plan === 'trial'
+                  ? entitlement.currentPeriodEnd
+                    ? `Trial ends ${new Date(entitlement.currentPeriodEnd).toLocaleString()}`
+                    : 'Trial key ready — the clock starts when the bot first activates it.'
+                  : entitlement.currentPeriodEnd
+                    ? `Renews ${new Date(entitlement.currentPeriodEnd).toLocaleString()}`
+                    : null}
             </p>
             {entitlement.licenseKey ? (
               <>
@@ -270,14 +276,18 @@ export function Account() {
             ) : null}
             <p className="plan-note">
               Then message{' '}
-              <a href={TELEGRAM_URL} target="_blank" rel="noreferrer">
+              <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
                 {TELEGRAM_HANDLE}
               </a>{' '}
               for the build and setup help.
             </p>
           </div>
         ) : (
-          <p className="section-intro">No active plan yet. Choose FLEX, GO or Founder below.</p>
+          <p className="section-intro">
+            {entitlement?.plan === 'trial'
+              ? 'Your trial has ended. Choose FLEX, GO or Founder below.'
+              : 'No active plan yet. Choose FLEX, GO or Founder below.'}
+          </p>
         )}
 
         {error ? <p className="form-error">{error}</p> : null}

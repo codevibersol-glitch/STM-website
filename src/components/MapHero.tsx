@@ -21,7 +21,7 @@ function webglAvailable(): boolean {
 
 /**
  * The hero's background: the map. The SVG poster is always there (no JavaScript, reduced motion, no WebGL).
- * After the first paint the three.js scene is loaded over it, including on a phone.
+ * After the first paint the three.js scene is loaded over it on screens 768 px and wider.
  */
 export function MapHero() {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -39,7 +39,7 @@ export function MapHero() {
 
     let webgl: boolean | null = null;
     const allowed = () => {
-      if (motionReduced()) return false;
+      if (window.innerWidth < 768 || motionReduced()) return false;
       webgl ??= webglAvailable();
       return webgl;
     };
@@ -126,6 +126,17 @@ export function MapHero() {
   return (
     <div ref={boxRef} className={live ? 'hero-map is-live' : 'hero-map'} aria-hidden="true">
       <picture className="hero-plate">
+        <source
+          type="image/avif"
+          media="(max-width: 767px)"
+          srcSet="/art/hero-640.avif 640w, /art/hero-960.avif 960w"
+          sizes="100vw"
+        />
+        <source
+          type="image/avif"
+          srcSet="/art/hero-640.avif 640w, /art/hero-960.avif 960w, /art/hero-1280.avif 1280w"
+          sizes="100vw"
+        />
         <source
           type="image/webp"
           srcSet="/art/hero-640.webp 640w, /art/hero-960.webp 960w, /art/hero-1280.webp 1280w"

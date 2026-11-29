@@ -8,11 +8,12 @@ const STEPS = [
   'On first launch, STM opens beside the game. Sign in with the account you made here, then choose the character plan.',
 ] as const;
 
-export function InstallGuide() {
+export function InstallGuide({ standalone = true }: { standalone?: boolean }) {
   return (
     <section id="install" className="section" aria-labelledby="install-title">
       <div className="wrap">
         <SectionHead
+          as={standalone ? 'h1' : 'h2'}
           id="install-title"
           eyebrow="Install"
           title="Install STM on Windows"

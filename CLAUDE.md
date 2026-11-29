@@ -9,8 +9,8 @@ This folder is the STM website, built from `PROMPT.md`. That brief is the source
   - **One status, Beta:** the app is in beta and plays from the first level to max level. Say it once on the first
     screen and in the FAQ; the Results section says which levels are measured. Never "free beta", "limited spots" or "users".
   - **Hardcore and Questing are "coming soon"**, with no dates. Make no questing claim until the owner says it is ready.
-- **Telegram is the only channel for buying, questions and support:** https://t.me/HugeKush (@HugeKush), opened in a new tab with
-  `rel="noopener noreferrer"`. No card form or checkout on the site, and no third-party embeds or download links.
+- **Accounts and checkout live on the site; Telegram is the delivery and support channel:** https://t.me/HugeKush
+  (@HugeKush), opened in a new tab with `rel="noopener noreferrer"`. No third-party embeds or download links.
   The one exception is the **optional email sign-up** (the `#updates` panel, words in `UPDATES`): the Klaviyo onsite
   script (`KLAVIYO_*` in `src/data/site.ts`) draws the form, sets cookies and records visits, so the privacy copy
   (FAQ "Do you collect any data?", the footer line, the commitment point) has to say so. Never add another
@@ -18,7 +18,7 @@ This folder is the STM website, built from `PROMPT.md`. That brief is the source
 - **The email sign-up sits first in the hero, above the gold Telegram buy button** (the owner, 2026-11-03). The
   `Updates` panel is the hero's first action and the phone keeps the field and Subscribe above the fold; the gold
   buy button stays the loudest control, so the subscribe control stays an outline button.
-- **Paid plans are FLEX, GO and Founder. A 5-day grind-only try is on the pricing page** (the owner, 2026-11-11). Never write "there is no free version", "free early access", "for free" or a free tier ("hands-free" describes play, so it stays). The try is grinding and talents only, and it ends after 5 days.
+- **Paid plans are FLEX, GO and Founder. Public trial issuance and trial UI are disabled** (the owner, 2026-11-29). Never advertise a free trial or free tier. Existing trial entitlements keep their current expiry, and admin conversion to a paid plan remains supported.
 - **Prices come only from `src/data/pricing.ts`.** A null price shows "Price on Telegram"; never invent one, never
   show 0. The pre-sale ends at WoW: Forever's launch, `LAUNCH_DATE` 2026-11-04. Show that as a plain date: no
   countdown, no "only N left". The structured-data `offers` exists only once the pre-sale price is published.
@@ -97,9 +97,10 @@ Real captures of STM at work, from the running session. Read-only towards the bo
 - **Content-Security-Policy:**
   - It allows exactly one inline script, `PREFS_SCRIPT` in `src/seo/head.ts`, and the inlined stylesheet, both by SHA-256.
   - Never add another inline script or `<style>` without hashing it in `prerender.mjs`.
-- **The look:** ink and one lime accent with Space Grotesk headings (the owner's first site, asked for again on
-  2026-10-26: "like the dist folder"). Colours are tokens in `src/styles/index.css`; the models' Tailwind names
-  (`bg-accent`, `text-muted`...) point at them through `@theme inline`, so high contrast reaches the models too.
+- **The look:** refined gold/deep-blue fantasy, chosen by the owner on 2026-11-29. Keep the atmospheric map and
+  Cinzel display type, with stronger text contrast, restrained metallic accents and cleaner cards. Colours are tokens
+  in `src/styles/index.css`; the models' Tailwind names point at them through `@theme inline`, so high contrast reaches
+  the models too.
 - **3D hero, the map:** `src/hero/scene.ts` (three.js) loads on the first interaction, or 3.5 s after load, on screens
   768 px and wider. `src/hero/terrain.ts` holds the landscape, camps and route, shared with the SVG poster
   (`MapPoster.tsx`), which phones, reduced motion and the share image use. The chunk must stay `scene-*` and under 150 KB gz.

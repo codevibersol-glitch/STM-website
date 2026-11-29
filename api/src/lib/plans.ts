@@ -20,7 +20,7 @@ export const PLANS: Record<PlanId, PlanDef> = {
 /** Far-future end for lifetime Founder access. */
 export const LIFETIME_END = new Date('2099-01-01T00:00:00Z');
 
-/** Grind-only key minted on the site. Not for sale: checkout keeps using isPlanId. */
+/** Legacy grind-only entitlement. New public trials are disabled; checkout still uses isPlanId. */
 export const TRIAL_PLAN = 'trial';
 export const TRIAL_DAYS = 5;
 
