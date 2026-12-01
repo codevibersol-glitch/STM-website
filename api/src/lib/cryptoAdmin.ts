@@ -4,6 +4,7 @@ import { cryptoPayments } from '../db/schema.ts';
 import { recordAudit } from './audit.ts';
 import { CRYPTO_PENDING_TTL_MS, isPendingExpired } from './cryptoPay.ts';
 import { activateEntitlement, entitlementForUser } from './entitlement.ts';
+import { accrueCommission, safeReferral } from './referrals.ts';
 import { isPlanId, PLANS } from './plans.ts';
 
 async function expireStaleCryptoPendings(now = new Date()) {
@@ -80,6 +81,19 @@ export async function confirmPendingCrypto(paymentId: string, actorEmail: string
     })
     .where(eq(cryptoPayments.id, payment.id))
     .run();
+
+  if (!result.duplicate) {
+    await safeReferral('crypto.confirm', () =>
+      accrueCommission({
+        referredUserId: payment.userId,
+        plan: payment.plan,
+        sourceType: 'crypto',
+        sourceRef: `crypto:${payment.id}`,
+        baseCents: payment.amountCents,
+        grossCents: payment.amountCents,
+      }),
+    );
+  }
 
   const issuedKey = result.duplicate ? null : result.license.key;
   await recordAudit({

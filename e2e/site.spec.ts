@@ -130,6 +130,7 @@ test('is readable without JavaScript', async ({ browser }) => {
     ['/results', '#time-back', 'h2'],
     ['/pricing', '#pricing', 'h1'],
     ['/faq', '#faq', 'h1'],
+    ['/referrals', '#referrals', 'h1'],
   ] as const;
   for (const [path, id, heading] of pages) {
     await page.goto(path);
@@ -432,6 +433,7 @@ test('the section pages stay themselves after JavaScript loads', async ({ page }
     ['/pricing', '#pricing'],
     ['/account', '#account'],
     ['/faq', '#faq'],
+    ['/referrals', '#referrals'],
     ['/results', '#results'],
     ['/guide', '#guide-title'],
   ] as const;

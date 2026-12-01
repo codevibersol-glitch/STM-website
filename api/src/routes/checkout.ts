@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import Stripe from 'stripe';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
-import { cryptoPayments } from '../db/schema.ts';
+import { cryptoPayments, referralAttributions } from '../db/schema.ts';
 import { requireUser } from '../lib/auth.ts';
 import {
   CRYPTO_ASSET_META,
@@ -17,6 +17,7 @@ import { CRYPTO_WALLETS, env } from '../lib/env.ts';
 import { activateEntitlement } from '../lib/entitlement.ts';
 import { id } from '../lib/ids.ts';
 import { isPlanId, PLANS, type PlanId } from '../lib/plans.ts';
+import { referralsEnabled } from '../lib/referrals.ts';
 import { resolveStripePriceId } from '../lib/stripePrices.ts';
 
 const body = z.object({ plan: z.string() });
@@ -104,6 +105,18 @@ checkoutRoutes.post('/stripe', requireUser, async (c) => {
 
   const stripe = new Stripe(env.stripeSecret);
   const mode = PLANS[plan].billing === 'month' ? 'subscription' : 'payment';
+  const meta: Record<string, string> = { userId: user.id, plan };
+  if (referralsEnabled()) {
+    const attribution = await db
+      .select()
+      .from(referralAttributions)
+      .where(eq(referralAttributions.referredUserId, user.id))
+      .get();
+    if (attribution && attribution.status !== 'void') {
+      meta.refCode = attribution.code;
+      meta.referrerUserId = attribution.referrerUserId;
+    }
+  }
   const session = await stripe.checkout.sessions.create({
     mode,
     customer_email: user.email,
@@ -111,8 +124,8 @@ checkoutRoutes.post('/stripe', requireUser, async (c) => {
     success_url: env.stripeSuccessUrl,
     cancel_url: env.stripeCancelUrl,
     client_reference_id: user.id,
-    metadata: { userId: user.id, plan },
-    ...(mode === 'subscription' ? { subscription_data: { metadata: { userId: user.id, plan } } } : {}),
+    metadata: meta,
+    ...(mode === 'subscription' ? { subscription_data: { metadata: meta } } : {}),
   });
 
   return c.json({ url: session.url });

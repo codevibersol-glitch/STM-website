@@ -127,3 +127,133 @@ export const auditLog = sqliteTable('audit_log', {
   newJson: text('new_json'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
+/** One permanent code per account. Code is uppercase Crockford base32, not derived from the user id. */
+export const referralCodes = sqliteTable('referral_codes', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  code: text('code').notNull().unique(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),
+  vanity: integer('vanity').notNull().default(0),
+});
+
+/** Locked at account creation. One referrer per referred account. */
+export const referralAttributions = sqliteTable('referral_attributions', {
+  referredUserId: text('referred_user_id')
+    .primaryKey()
+    .references(() => users.id),
+  referrerUserId: text('referrer_user_id')
+    .notNull()
+    .references(() => users.id),
+  code: text('code').notNull(),
+  source: text('source').notNull(),
+  attributedAt: integer('attributed_at', { mode: 'timestamp_ms' }).notNull(),
+  status: text('status').notNull(),
+  flagReason: text('flag_reason'),
+  signupIpHash: text('signup_ip_hash'),
+  signupEmailNorm: text('signup_email_norm'),
+});
+
+/** Aggregate clicks only. No visitor identity. */
+export const referralDailyStats = sqliteTable('referral_daily_stats', {
+  code: text('code').notNull(),
+  day: text('day').notNull(),
+  clicks: integer('clicks').notNull(),
+});
+
+/** One row per paid invoice. amount_cents is the original commission and is not rewritten. */
+export const referralCommissions = sqliteTable('referral_commissions', {
+  id: text('id').primaryKey(),
+  referrerUserId: text('referrer_user_id')
+    .notNull()
+    .references(() => users.id),
+  referredUserId: text('referred_user_id')
+    .notNull()
+    .references(() => users.id),
+  sourceType: text('source_type').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  plan: text('plan').notNull(),
+  baseCents: integer('base_cents').notNull(),
+  grossCents: integer('gross_cents').notNull(),
+  rateBps: integer('rate_bps').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  currency: text('currency').notNull(),
+  status: text('status').notNull(),
+  accruedAt: integer('accrued_at', { mode: 'timestamp_ms' }).notNull(),
+  availableAt: integer('available_at', { mode: 'timestamp_ms' }).notNull(),
+  stripeInvoiceId: text('stripe_invoice_id'),
+  stripeChargeId: text('stripe_charge_id'),
+  stripePaymentIntentId: text('stripe_payment_intent_id'),
+  cardFingerprint: text('card_fingerprint'),
+  heldFrom: text('held_from'),
+});
+
+/** Signed movements. Available balance is a sum, never a stored number. */
+export const referralLedger = sqliteTable('referral_ledger', {
+  id: text('id').primaryKey(),
+  referrerUserId: text('referrer_user_id').notNull(),
+  kind: text('kind').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  commissionId: text('commission_id'),
+  payoutId: text('payout_id'),
+  externalId: text('external_id'),
+  note: text('note'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdBy: text('created_by').notNull(),
+});
+
+export const referralPayoutProfiles = sqliteTable('referral_payout_profiles', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  preferredMethod: text('preferred_method'),
+  cashRail: text('cash_rail'),
+  cashDetailsEnc: text('cash_details_enc'),
+  cashDetailsMask: text('cash_details_mask'),
+  stripeConnectAccountId: text('stripe_connect_account_id'),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const referralPayouts = sqliteTable('referral_payouts', {
+  id: text('id').primaryKey(),
+  referrerUserId: text('referrer_user_id')
+    .notNull()
+    .references(() => users.id),
+  method: text('method').notNull(),
+  rail: text('rail').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  currency: text('currency').notNull(),
+  status: text('status').notNull(),
+  externalRef: text('external_ref'),
+  idempotencyKey: text('idempotency_key').notNull(),
+  requestedAt: integer('requested_at', { mode: 'timestamp_ms' }).notNull(),
+  processedAt: integer('processed_at', { mode: 'timestamp_ms' }),
+  processedBy: text('processed_by'),
+  failureReason: text('failure_reason'),
+  firstCash: integer('first_cash').notNull().default(0),
+});
+
+export const billingCustomers = sqliteTable('billing_customers', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  stripeCustomerId: text('stripe_customer_id').notNull().unique(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const referralCardFingerprints = sqliteTable('referral_card_fingerprints', {
+  userId: text('user_id').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Salted hash of the last login IP. Raw addresses are never stored. */
+export const referralLoginIps = sqliteTable('referral_login_ips', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  ipHash: text('ip_hash').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});

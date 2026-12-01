@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type CryptoAsset, type CryptoCheckout, type Entitlement, type PlanId } from '../lib/api';
+import { api, type CryptoAsset, type CryptoCheckout, type Entitlement, type PlanId, type ReferralDashboard } from '../lib/api';
+import { referralPrefill } from './Referrals';
 import { PRICING, billingWords, formatPrice } from '../data/pricing';
 import { TELEGRAM_HANDLE, TELEGRAM_URL } from '../data/site';
 
@@ -36,6 +37,8 @@ export function Account() {
   const [mode, setMode] = useState<Mode>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
+  const [referral, setReferral] = useState<ReferralDashboard | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +54,13 @@ export function Account() {
     setEntitlement(me.entitlement);
     if (!me.user) {
       setCryptoPay(null);
+      setReferral(null);
       return me;
+    }
+    try {
+      setReferral(await api.referralMe());
+    } catch {
+      setReferral(null);
     }
     try {
       const pending = await api.cryptoPending();
@@ -71,6 +80,7 @@ export function Account() {
   };
 
   useEffect(() => {
+    setReferralCode(referralPrefill());
     void refresh()
       .catch(() => undefined)
       .finally(() => setLoaded(true));
@@ -81,7 +91,7 @@ export function Account() {
     setBusy(true);
     setError(null);
     try {
-      if (mode === 'register') await api.register(email, password);
+      if (mode === 'register') await api.register(email, password, referralCode.trim() || undefined);
       else await api.login(email, password);
       await refresh();
     } catch (err) {
@@ -188,6 +198,16 @@ export function Account() {
               Email
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
+            {mode === 'register' ? (
+              <label>
+                Referral code (optional)
+                <input
+                  value={referralCode}
+                  autoComplete="off"
+                  onChange={(e) => setReferralCode(e.target.value)}
+                />
+              </label>
+            ) : null}
             <label>
               Password
               <input
@@ -242,6 +262,20 @@ export function Account() {
             Sign out
           </button>
         </p>
+
+        {referral?.code ? (
+          <div className="plan account-card">
+            <h2>Referrals</h2>
+            <p>
+              Your code is <code>{referral.code}</code>. Available {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.availableCents / 100)}. Pending {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.pendingCents / 100)}.
+            </p>
+            <p>
+              <a className="btn btn-gold" href="/referrals">
+                Open the referral dashboard
+              </a>
+            </p>
+          </div>
+        ) : null}
 
         {entitlement?.active ? (
           <div className="plan account-card">

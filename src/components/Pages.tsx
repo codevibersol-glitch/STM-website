@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Account } from './Account';
+import { Referrals } from './Referrals';
 import { ForeverPlanner } from './ForeverPlanner';
 import { HowItWorks } from './HowItWorks';
 import { InstallGuide } from './InstallGuide';
@@ -102,6 +103,15 @@ export function PricingPage({ path }: { path: string }) {
   );
 }
 
+/** The referral program, public, with a signed-in dashboard after load. */
+export function ReferralsPage({ path }: { path: string }) {
+  return (
+    <PageShell path={path}>
+      <Referrals />
+    </PageShell>
+  );
+}
+
 /** Account, billing and license key. */
 export function AccountPage({ path }: { path: string }) {
   return (
@@ -169,6 +179,7 @@ export function RoutePage({ path }: { path: string }) {
   if (route === '/characters') return <CharactersPage path={route} />;
   if (route === '/pricing') return <PricingPage path={route} />;
   if (route === '/account') return <AccountPage path={route} />;
+  if (route === '/referrals') return <ReferralsPage path={route} />;
   if (route === '/faq') return <FaqPage path={route} />;
   if (route === '/results') return <ResultsPage path={route} />;
   if (route === '/guide') return <GuidePage path={route} />;

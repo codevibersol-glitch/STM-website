@@ -29,6 +29,19 @@ export interface Pricing {
   plans: readonly Plan[];
   includes: readonly string[];
   steps: readonly string[];
+  /** Referral program figures. Every digit on /referrals comes from here. */
+  referral: {
+    ratePercent: number;
+    rateBps: number;
+    holdDays: number;
+    cookieDays: number;
+    creditMinEur: number;
+    cashMinEur: number;
+    payoutDays: number;
+    flexEarnEur: number;
+    goEarnEur: number;
+    founderEarnEur: number;
+  };
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -87,6 +100,18 @@ export const PRICING: Pricing = {
     'Copy your license key from the account page into license.json on the PC that runs STM.',
     `Message ${TELEGRAM_HANDLE} on Telegram to receive the build and setup help.`,
   ],
+  referral: {
+    ratePercent: 35,
+    rateBps: 3500,
+    holdDays: 30,
+    cookieDays: 60,
+    creditMinEur: 5,
+    cashMinEur: 50,
+    payoutDays: 7,
+    flexEarnEur: 6.65,
+    goEarnEur: 15.75,
+    founderEarnEur: 87.5,
+  },
 };
 
 /** "$75" / "$130" / "$500", or null while the price or the currency is not published. */

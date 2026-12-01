@@ -216,7 +216,8 @@ export const FIGHTER = {
 
 export const FOOTER = {
   tagline: 'The WoW leveling and accessibility tool. Play the adventure, skip the grind.',
-  privacy: 'Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords.',
+  privacy:
+    'Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords. A referral link can set a first-party cookie named stm_ref for 60 days, only after you agree, so a new account can be attached to the person who shared the link. The cookie stores the code only.',
   contact: 'Talk to us on Telegram or Discord:',
 };
 

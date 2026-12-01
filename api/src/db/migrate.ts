@@ -108,6 +108,123 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 CREATE INDEX IF NOT EXISTS audit_log_user ON audit_log (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS referral_codes (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  code TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  disabled_at INTEGER,
+  vanity INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS referral_attributions (
+  referred_user_id TEXT PRIMARY KEY REFERENCES users(id),
+  referrer_user_id TEXT NOT NULL REFERENCES users(id),
+  code TEXT NOT NULL,
+  source TEXT NOT NULL,
+  attributed_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  flag_reason TEXT,
+  signup_ip_hash TEXT,
+  signup_email_norm TEXT
+);
+CREATE INDEX IF NOT EXISTS referral_attributions_referrer ON referral_attributions (referrer_user_id, attributed_at);
+
+CREATE TABLE IF NOT EXISTS referral_daily_stats (
+  code TEXT NOT NULL,
+  day TEXT NOT NULL,
+  clicks INTEGER NOT NULL,
+  PRIMARY KEY (code, day)
+);
+
+CREATE TABLE IF NOT EXISTS referral_commissions (
+  id TEXT PRIMARY KEY,
+  referrer_user_id TEXT NOT NULL REFERENCES users(id),
+  referred_user_id TEXT NOT NULL REFERENCES users(id),
+  source_type TEXT NOT NULL,
+  source_ref TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  base_cents INTEGER NOT NULL,
+  gross_cents INTEGER NOT NULL,
+  rate_bps INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  status TEXT NOT NULL,
+  accrued_at INTEGER NOT NULL,
+  available_at INTEGER NOT NULL,
+  stripe_invoice_id TEXT,
+  stripe_charge_id TEXT,
+  stripe_payment_intent_id TEXT,
+  card_fingerprint TEXT,
+  held_from TEXT,
+  UNIQUE (source_type, source_ref)
+);
+CREATE INDEX IF NOT EXISTS referral_commissions_referrer_status ON referral_commissions (referrer_user_id, status);
+CREATE INDEX IF NOT EXISTS referral_commissions_charge ON referral_commissions (stripe_charge_id);
+CREATE INDEX IF NOT EXISTS referral_commissions_invoice ON referral_commissions (stripe_invoice_id);
+
+CREATE TABLE IF NOT EXISTS referral_ledger (
+  id TEXT PRIMARY KEY,
+  referrer_user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  commission_id TEXT,
+  payout_id TEXT,
+  external_id TEXT,
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  created_by TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS referral_ledger_kind_external ON referral_ledger (kind, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS referral_ledger_referrer ON referral_ledger (referrer_user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS referral_payout_profiles (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  preferred_method TEXT,
+  cash_rail TEXT,
+  cash_details_enc TEXT,
+  cash_details_mask TEXT,
+  stripe_connect_account_id TEXT,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS referral_payouts (
+  id TEXT PRIMARY KEY,
+  referrer_user_id TEXT NOT NULL REFERENCES users(id),
+  method TEXT NOT NULL,
+  rail TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  status TEXT NOT NULL,
+  external_ref TEXT,
+  idempotency_key TEXT NOT NULL,
+  requested_at INTEGER NOT NULL,
+  processed_at INTEGER,
+  processed_by TEXT,
+  failure_reason TEXT,
+  first_cash INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS referral_payouts_idem ON referral_payouts (referrer_user_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS referral_payouts_referrer_status ON referral_payouts (referrer_user_id, status);
+
+CREATE TABLE IF NOT EXISTS billing_customers (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  stripe_customer_id TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS referral_card_fingerprints (
+  user_id TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, fingerprint)
+);
+
+CREATE TABLE IF NOT EXISTS referral_login_ips (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  ip_hash TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 `;
 
 /**

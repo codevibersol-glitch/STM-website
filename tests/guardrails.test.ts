@@ -47,8 +47,9 @@ const talentsPage = renderApp('/talents');
 const newPage = renderApp('/new');
 const installPage = renderApp('/install');
 const accountPage = renderApp('/account');
+const referralsPage = renderApp('/referrals');
 /** Every shipped page, so a claim has to be true somewhere on the site, not only on the home scroll. */
-const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage, accountPage].join('\n');
+const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage, accountPage, referralsPage].join('\n');
 const renderedRoutes = new Map(ROUTE_META.map((meta) => [meta.path, renderApp(meta.path)]));
 const head = headTags(DEFAULT_SITE_URL);
 const notFound = renderNotFound();
@@ -104,7 +105,7 @@ describe('Telegram is the only channel', () => {
   const hrefs = anchors.map((a) => /href="([^"]*)"/.exec(a)?.[1] ?? '');
 
   it('links only to the page itself, Telegram or Discord', () => {
-    const internalHrefs = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/install', '/pricing', '/account', '/faq', '/results', '/guide'];
+    const internalHrefs = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/install', '/pricing', '/account', '/faq', '/results', '/guide', '/referrals'];
     for (const href of hrefs) {
       const path = href.split('#')[0] || href;
       const internal = href.startsWith('#') || internalHrefs.includes(path);
@@ -161,10 +162,10 @@ describe('honest claims', () => {
     expect(HERO.trust.join(' ')).not.toMatch(/tracking|telegram only|email/i);
     expect(COMMITMENT.points).toContain('Buying needs an account; delivery stays on Telegram.');
     expect(FOOTER.privacy).toBe(
-      'Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords.',
+      'Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords. A referral link can set a first-party cookie named stm_ref for 60 days, only after you agree, so a new account can be attached to the person who shared the link. The cookie stores the code only.',
     );
     expect(FAQ.find((f) => f.id === 'data')?.a).toBe(
-      'Buying needs an account (email and password) so we can bill you and issue a license key. Cloudflare Web Analytics counts visits and does not use cookies. The build and support stay on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords.',
+      'Buying needs an account (email and password) so we can bill you and issue a license key. Cloudflare Web Analytics counts visits and does not use cookies. The build and support stay on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords. If you agree on a referral link, a first-party cookie named stm_ref stores that code for 60 days so a new account can be attached to the person who shared it.',
     );
     expect(text).not.toContain(UPDATES.title);
     const hero = /<section id="top"[\s\S]*?<\/section>/.exec(home)?.[0] ?? '';
@@ -193,7 +194,14 @@ describe('honest claims', () => {
   });
 
   it('shows prices only from pricing.ts, and never calls STM free', () => {
-    const published = PRICING.plans.map((p) => formatPrice(p.price)).filter((x): x is string => x !== null);
+    const published = [
+      ...PRICING.plans.map((p) => formatPrice(p.price)),
+      formatPrice(PRICING.referral.flexEarnEur),
+      formatPrice(PRICING.referral.goEarnEur),
+      formatPrice(PRICING.referral.founderEarnEur),
+      formatPrice(PRICING.referral.creditMinEur),
+      formatPrice(PRICING.referral.cashMinEur),
+    ].filter((x): x is string => x !== null);
     for (const m of text.matchAll(/[$€£₪]\s?\d[\d,.]*/g)) {
       expect(published, `price ${m[0]} is not from pricing.ts`).toContain(m[0]);
     }

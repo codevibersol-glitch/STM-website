@@ -42,6 +42,8 @@ async function hydrateHome(): Promise<void> {
 }
 
 async function boot(): Promise<void> {
+  const { offerReferralCapture } = await import('./refCapture');
+  void offerReferralCapture();
   const path = window.location.pathname;
   if (normalizePath(path) === '/') {
     await hydrateHome();

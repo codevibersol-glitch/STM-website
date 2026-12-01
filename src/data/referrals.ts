@@ -1,0 +1,96 @@
+import { PRICING, formatPrice, plan } from './pricing.ts';
+import { RISK_ANSWER, TELEGRAM_HANDLE } from './site.ts';
+
+const program = PRICING.referral;
+const flex = formatPrice(plan('flex').price);
+const go = formatPrice(plan('go').price);
+const founder = formatPrice(plan('founder').price);
+const flexEarn = formatPrice(program.flexEarnEur);
+const goEarn = formatPrice(program.goEarnEur);
+const founderEarn = formatPrice(program.founderEarnEur);
+const creditMin = formatPrice(program.creditMinEur);
+const cashMin = formatPrice(program.cashMinEur);
+
+export const REFERRAL_PAGE = {
+  eyebrow: 'Referrals',
+  title: `Refer a friend, earn ${program.ratePercent}% every month they stay.`,
+  lead: 'Share your link. When a new account signs up through it and pays for FLEX, GO or Founder, you earn a share of what they actually pay. The share continues for as long as they keep paying.',
+  ctaSignedOut: 'Create an account',
+  ctaSignedIn: 'Get my link',
+  stepsTitle: 'How it works',
+  steps: [
+    'Create an account. Every account gets one code and one link.',
+    'Share the link, or give someone the code to type when they create an account.',
+    'They sign up and subscribe. The attachment is locked then. It does not change later.',
+    `You earn ${program.ratePercent}% of every payment they make, each month, while they stay subscribed.`,
+  ],
+  earnTitle: 'What you earn',
+  earnIntro: `The share is ${program.ratePercent}% of the cash collected for that payment, excluding tax. A discount lowers the amount. A refund lowers it too. Fees are not taken off the top.`,
+  earnRows: [
+    { plan: 'FLEX', price: flex, earn: flexEarn, when: 'each month they stay on FLEX' },
+    { plan: 'GO', price: go, earn: goEarn, when: 'each month they stay on GO' },
+    { plan: 'Founder', price: founder, earn: founderEarn, when: 'once, when they buy Founder' },
+  ],
+  paidTitle: 'When you get paid',
+  paidBody: `Each earning waits ${program.holdDays} days, so a refund in that window can be taken back. After that it is available. If they cancel, new earnings stop. If they subscribe again later, earnings start again. The attachment does not expire.`,
+  takeTitle: 'How to take it',
+  takeIntro: 'You choose every time you withdraw. There is no default.',
+  creditTitle: 'Account credit',
+  creditBody: `The minimum is ${creditMin} for credit. We add the amount to your Stripe customer balance in EUR. Stripe applies it to your next subscription invoice. It cannot pay for a Founder purchase, it is not cash, and it cannot be converted later. If you pay with crypto and have a monthly plan, you can turn credit into extra days on that plan instead.`,
+  cashTitle: 'Cash',
+  cashBody: `The minimum is ${cashMin} for cash. You save a bank or Wise account, a PayPal email, or a crypto address. The request sits in a queue. The first cash payout is checked by hand. Later ones are paid the same way, usually within ${program.payoutDays} days. You can have one open cash request at a time.`,
+  rulesTitle: 'Rules and fair play',
+  rules: [
+    'You cannot refer yourself, another account you control, or a card that already paid on your account.',
+    'A new account only. People who already had an account are not attached afterwards.',
+    'Refunds and lost card disputes reverse the matching earning, including after it was paid out. A negative balance is kept and taken from later earnings.',
+    'No spam, no unsolicited messages, and no ads on the STM name.',
+    RISK_ANSWER,
+    'Do not tell anyone that STM is hidden from Blizzard, free of account risk, or endorsed. The same risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
+  ],
+  cookieTitle: 'The referral cookie',
+  cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. You can skip the cookie and type the code when you create an account. The cookie is not used to advertise to you.`,
+  termsTitle: 'Program terms',
+  terms: [
+    `This program pays ${program.ratePercent}% of collected FLEX and GO payments for the life of that subscription, and ${program.ratePercent}% once on Founder. Only those three plans count.`,
+    'Attribution is last link wins until the new account is created, then it is locked. One referrer per account.',
+    `Earnings are held ${program.holdDays} days. Credit withdrawals start at ${creditMin} and cash withdrawals start at ${cashMin} per request.`,
+    'Self-referral, fake accounts, shared cards, and disposable email addresses earn nothing. We may hold or cancel earnings, disable a code, and refuse a payout when activity looks like fraud or breaks these terms.',
+    'You are responsible for your own tax. These terms are not tax advice.',
+    'We can change or end the program, including the rate for future payments. Earnings already recorded keep the rate stored on them. We will say so on this page when the terms change.',
+  ],
+  faqTitle: 'Questions',
+  faq: [
+    {
+      q: 'Does the earning expire?',
+      a: 'No. It continues for as long as the referred account keeps paying. It stops when they stop.',
+    },
+    {
+      q: 'What if they cancel and come back?',
+      a: 'The attachment stays. Earnings resume on the next payment.',
+    },
+    {
+      q: 'What if they refund?',
+      a: 'The matching earning is reversed. If it was already paid to you, the amount is taken from later earnings.',
+    },
+    {
+      q: 'Can I refer myself?',
+      a: 'No. Your own account, a look-alike email, or your own card does not earn.',
+    },
+    {
+      q: 'How do I get paid?',
+      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Cash is paid by hand.`,
+    },
+    {
+      q: 'Do I owe tax?',
+      a: 'You are responsible for tax on what you earn. Ask your own adviser. We do not withhold tax in this version.',
+    },
+    {
+      q: 'What does the cookie do?',
+      a: `Only if you agree, stm_ref remembers a referral code for ${program.cookieDays} days so a new account can be attached. It stores the code and nothing else.`,
+    },
+  ],
+  support: `Questions go to ${TELEGRAM_HANDLE} on Telegram.`,
+  shareText:
+    'I use STM for the repetitive parts of WoW Forever. It is third-party software and is not approved by Blizzard. Automating gameplay may go against the game terms and could put an account at risk. Here is my link:',
+} as const;

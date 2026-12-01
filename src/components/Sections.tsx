@@ -788,6 +788,9 @@ export function Footer({ nav = NAV }: { nav?: readonly NavItem[] }) {
                 <a href={item.href}>{item.label}</a>
               </li>
             ))}
+            <li>
+              <a href="/referrals">Referrals</a>
+            </li>
           </ul>
         </nav>
         <div className="legal">

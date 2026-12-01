@@ -7,6 +7,17 @@ import { users } from '../db/schema.ts';
 import { env } from '../lib/env.ts';
 import { activateEntitlement, markSubscriptionStatus } from '../lib/entitlement.ts';
 import { isPlanId, PLANS, type PlanId } from '../lib/plans.ts';
+import {
+  accrueCommission,
+  applyReversal,
+  cashBaseExcludingTax,
+  checkoutPaymentBaseCents,
+  holdCommissionForDispute,
+  rememberCardFingerprint,
+  rememberStripeCustomer,
+  resolveDispute,
+  safeReferral,
+} from '../lib/referrals.ts';
 
 export const webhookRoutes = new Hono();
 
@@ -47,12 +58,32 @@ webhookRoutes.post('/stripe', async (c) => {
         currency: (session.currency ?? 'eur').toLowerCase(),
       });
     }
+    await safeReferral('checkout.session.completed', async () => {
+      if (!userId) return;
+      await rememberStripeCustomer(userId, session.customer);
+      if (session.mode === 'payment' && plan) {
+        const base = checkoutPaymentBaseCents(session.amount_total ?? 0, session.total_details?.amount_tax ?? 0);
+        const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+        await accrueCommission({
+          referredUserId: userId,
+          plan,
+          sourceType: 'stripe_payment',
+          sourceRef: `stripe_payment:${pi ?? session.id}`,
+          baseCents: base,
+          grossCents: session.amount_total ?? base,
+          stripePaymentIntentId: pi ?? null,
+        });
+      }
+    });
   }
 
   if (event.type === 'invoice.paid') {
     const invoice = event.data.object as Stripe.Invoice;
     // First period is activated by checkout.session.completed — avoid double-grant.
-    if (invoice.billing_reason === 'subscription_create') {
+    // Commission still accrues for that first invoice, below.
+    const subscriptionCreate = invoice.billing_reason === 'subscription_create';
+    if (subscriptionCreate) {
+      await safeReferral('invoice.paid', () => accrueStripeInvoice(invoice, stripe));
       return c.json({ received: true, skipped: 'subscription_create' });
     }
 
@@ -88,6 +119,7 @@ webhookRoutes.post('/stripe', async (c) => {
         forcePeriodEnd: periodEnd,
       });
     }
+    await safeReferral('invoice.paid', () => accrueStripeInvoice(invoice, stripe));
   }
 
   if (event.type === 'customer.subscription.updated') {
@@ -137,8 +169,107 @@ webhookRoutes.post('/stripe', async (c) => {
     }
   }
 
+  if (event.type === 'charge.refunded') {
+    const charge = event.data.object as Stripe.Charge;
+    await safeReferral('charge.refunded', async () => {
+      const loose = charge as Stripe.Charge & {
+        invoice?: string | { id: string } | null;
+        payment_intent?: string | { id: string } | null;
+      };
+      const invoiceId = typeof loose.invoice === 'string' ? loose.invoice : loose.invoice?.id ?? null;
+      const pi = typeof loose.payment_intent === 'string' ? loose.payment_intent : loose.payment_intent?.id ?? null;
+      const fingerprint = charge.payment_method_details?.card?.fingerprint;
+      if (fingerprint && charge.metadata?.userId) await rememberCardFingerprint(charge.metadata.userId, fingerprint);
+      await applyReversal({
+        chargeId: charge.id,
+        invoiceId,
+        paymentIntentId: pi,
+        externalId: `charge_refunded:${charge.id}:${charge.amount_refunded}`,
+        cumulativeRefundedCents: charge.amount_refunded ?? 0,
+        full: (charge.amount_refunded ?? 0) >= (charge.amount ?? 0) && (charge.amount ?? 0) > 0,
+      });
+    });
+  }
+
+  if (event.type === 'credit_note.created') {
+    const note = event.data.object as Stripe.CreditNote;
+    await safeReferral('credit_note.created', async () => {
+      const invoiceId = typeof note.invoice === 'string' ? note.invoice : note.invoice?.id;
+      await applyReversal({
+        invoiceId,
+        externalId: `credit_note:${note.id}`,
+        deltaGrossCents: note.amount ?? note.total ?? 0,
+        note: `credit note ${note.id}`,
+      });
+    });
+  }
+
+  if (event.type === 'charge.dispute.created' || event.type === 'charge.dispute.funds_withdrawn' || event.type === 'charge.dispute.closed') {
+    const dispute = event.data.object as Stripe.Dispute;
+    const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+    await safeReferral(event.type, async () => {
+      if (event.type === 'charge.dispute.created') {
+        await holdCommissionForDispute({ chargeId });
+        return;
+      }
+      if (event.type === 'charge.dispute.funds_withdrawn') {
+        await resolveDispute({ chargeId, disputeId: dispute.id, outcome: 'lost' });
+        return;
+      }
+      await resolveDispute({
+        chargeId,
+        disputeId: dispute.id,
+        outcome: dispute.status === 'won' ? 'won' : 'lost',
+      });
+    });
+  }
+
   return c.json({ received: true });
 });
+
+async function accrueStripeInvoice(invoice: Stripe.Invoice, stripe: Stripe) {
+  const loose = invoice as Stripe.Invoice & {
+    subscription?: string | { id: string } | null;
+    charge?: string | { id: string } | null;
+    payment_intent?: string | { id: string } | null;
+    tax?: number | null;
+    total_excluding_tax?: number | null;
+  };
+  const subRef = loose.subscription;
+  const subId = typeof subRef === 'string' ? subRef : subRef && typeof subRef === 'object' ? subRef.id : null;
+  const subDetails = (
+    invoice as Stripe.Invoice & { subscription_details?: { metadata?: Stripe.Metadata | null } | null }
+  ).subscription_details;
+  let userId = subDetails?.metadata?.userId ?? invoice.metadata?.userId ?? null;
+  let plan = planFromMeta(subDetails?.metadata) ?? planFromMeta(invoice.metadata);
+  if (subId && (!userId || !plan)) {
+    const sub = await stripe.subscriptions.retrieve(subId);
+    userId = userId ?? sub.metadata?.userId ?? null;
+    plan = plan ?? planFromMeta(sub.metadata);
+  }
+  if (!userId || !plan) return;
+  const chargeId = typeof loose.charge === 'string' ? loose.charge : loose.charge?.id ?? null;
+  const pi = typeof loose.payment_intent === 'string' ? loose.payment_intent : loose.payment_intent?.id ?? null;
+  const customer = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+  await rememberStripeCustomer(userId, customer);
+  const base = cashBaseExcludingTax({
+    amountPaid: invoice.amount_paid ?? 0,
+    total: invoice.total,
+    tax: loose.tax,
+    totalExcludingTax: loose.total_excluding_tax,
+  });
+  await accrueCommission({
+    referredUserId: userId,
+    plan,
+    sourceType: 'stripe_invoice',
+    sourceRef: `stripe_invoice:${invoice.id}`,
+    baseCents: base,
+    grossCents: invoice.amount_paid ?? base,
+    stripeInvoiceId: invoice.id,
+    stripeChargeId: chargeId,
+    stripePaymentIntentId: pi,
+  });
+}
 
 function verifyNowpayments(raw: string, signature: string | undefined): boolean {
   if (!env.nowpaymentsIpnSecret || !signature) return false;
@@ -179,15 +310,26 @@ webhookRoutes.post('/nowpayments', async (c) => {
   const user = await db.select().from(users).where(eq(users.id, userId)).get();
   if (!user) return c.json({ error: 'unknown_user' }, 404);
 
+  const amountCents = Math.round((payload.price_amount ?? PLANS[plan].amountCents / 100) * 100);
   await activateEntitlement({
     userId,
     plan,
     provider: 'nowpayments',
     providerRef: String(payload.payment_id ?? ''),
     providerEventId: `now_${payload.payment_id ?? payload.order_id}`,
-    amountCents: Math.round((payload.price_amount ?? PLANS[plan].amountCents / 100) * 100),
+    amountCents,
     currency: (payload.price_currency ?? 'eur').toLowerCase(),
   });
+  await safeReferral('nowpayments', () =>
+    accrueCommission({
+      referredUserId: userId,
+      plan,
+      sourceType: 'crypto',
+      sourceRef: `nowpayments:${payload.payment_id ?? payload.order_id}`,
+      baseCents: amountCents,
+      grossCents: amountCents,
+    }),
+  );
 
   return c.json({ ok: true });
 });

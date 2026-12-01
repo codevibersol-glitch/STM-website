@@ -8,6 +8,8 @@ import { adminRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { checkoutRoutes } from './routes/checkout.ts';
 import { licenseRoutes } from './routes/license.ts';
+import { referralRoutes } from './routes/referrals.ts';
+import { recordClick, referralsEnabled } from './lib/referrals.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 
 let migratePromise: Promise<void> | null = null;
@@ -43,6 +45,8 @@ app.use(
         env.corsOrigin,
         'http://localhost:4321',
         'http://127.0.0.1:4321',
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
         'https://stm-wow.com',
         'https://www.stm-wow.com',
         'https://stm-addon.netlify.app',
@@ -65,5 +69,14 @@ app.route('/checkout', checkoutRoutes);
 app.route('/v1/license', licenseRoutes);
 app.route('/webhooks', webhookRoutes);
 app.route('/admin', adminRoutes);
+app.route('/referrals', referralRoutes);
+
+app.get('/r/:code', async (c) => {
+  if (!referralsEnabled()) return c.redirect('/', 302);
+  const code = c.req.param('code');
+  const ok = await recordClick(code);
+  const target = ok ? `/?ref=${encodeURIComponent(code.trim().toUpperCase())}` : '/';
+  return c.redirect(target, 302);
+});
 
 export default app;

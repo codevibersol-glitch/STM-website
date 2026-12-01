@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { db } from '../db/index.ts';
 import { cryptoPayments, licenses, subscriptions, users } from '../db/schema.ts';
 import { requireAdmin } from '../lib/auth.ts';
+import { referralsEnabled } from '../lib/referrals.ts';
+import { adminReferralRoutes } from './adminReferrals.ts';
 import { CRYPTO_PENDING_TTL_MS } from '../lib/cryptoPay.ts';
 import { recordAudit } from '../lib/audit.ts';
 import { maskLicenseKey } from '../lib/crm.ts';
@@ -25,7 +27,12 @@ async function expireStaleCryptoPendings(now = new Date()) {
 
 export const adminRoutes = new Hono();
 
-adminRoutes.use('*', requireAdmin);
+adminRoutes.use('*', async (c, next) => {
+  if (c.req.path.includes('/referrals') && !referralsEnabled()) return c.json({ error: 'not_found' }, 404);
+  return requireAdmin(c, next);
+});
+
+adminRoutes.route('/referrals', adminReferralRoutes);
 
 adminRoutes.get('/users', async (c) => {
   const all = await db.select().from(users).orderBy(desc(users.createdAt)).all();
