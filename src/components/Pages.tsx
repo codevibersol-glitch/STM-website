@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Account } from './Account';
+import { SuperDuper } from './SuperDuper';
 import { Referrals } from './Referrals';
 import { ForeverPlanner } from './ForeverPlanner';
 import { HowItWorks } from './HowItWorks';
@@ -180,6 +181,13 @@ export function RoutePage({ path }: { path: string }) {
   if (route === '/pricing') return <PricingPage path={route} />;
   if (route === '/account') return <AccountPage path={route} />;
   if (route === '/referrals') return <ReferralsPage path={route} />;
+  if (route === '/super-duper') {
+    return (
+      <PageShell path={route}>
+        <SuperDuper />
+      </PageShell>
+    );
+  }
   if (route === '/faq') return <FaqPage path={route} />;
   if (route === '/results') return <ResultsPage path={route} />;
   if (route === '/guide') return <GuidePage path={route} />;

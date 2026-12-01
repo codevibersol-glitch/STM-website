@@ -5,6 +5,8 @@ export const users = sqliteTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  /** super-root for the owner account. Null for everyone else. */
+  role: text('role'),
 });
 
 export const sessions = sqliteTable('sessions', {
@@ -42,6 +44,45 @@ export const licenses = sqliteTable('licenses', {
   sessionToken: text('session_token'),
   sessionExpiresAt: integer('session_expires_at', { mode: 'timestamp_ms' }),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Latest bot check-in for one license. No address and no password. */
+export const botPresence = sqliteTable('bot_presence', {
+  licenseId: text('license_id')
+    .primaryKey()
+    .references(() => licenses.id),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  gameRunning: integer('game_running').notNull(),
+  characterName: text('character_name'),
+  className: text('class_name'),
+  level: integer('level'),
+  zone: text('zone'),
+  quest: text('quest'),
+  xpPerHour: integer('xp_per_hour'),
+  botVersion: text('bot_version'),
+  lastError: text('last_error'),
+  sessionMinutes: integer('session_minutes'),
+});
+
+/** A short trail of check-ins. Capped per license. */
+export const botPresenceHistory = sqliteTable('bot_presence_history', {
+  id: text('id').primaryKey(),
+  licenseId: text('license_id').notNull(),
+  userId: text('user_id').notNull(),
+  at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+  gameRunning: integer('game_running').notNull(),
+  characterName: text('character_name'),
+  className: text('class_name'),
+  level: integer('level'),
+  zone: text('zone'),
+  quest: text('quest'),
+  xpPerHour: integer('xp_per_hour'),
+  botVersion: text('bot_version'),
+  lastError: text('last_error'),
+  sessionMinutes: integer('session_minutes'),
 });
 
 export const payments = sqliteTable('payments', {
@@ -247,6 +288,30 @@ export const referralCardFingerprints = sqliteTable('referral_card_fingerprints'
   userId: text('user_id').notNull(),
   fingerprint: text('fingerprint').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Runtime switches the owner can flip without a rebuild. Values are short tokens, never secrets. */
+export const opsSettings = sqliteTable('ops_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Site announcements. The public read returns the body only. */
+export const announcements = sqliteTable('announcements', {
+  id: text('id').primaryKey(),
+  body: text('body').notNull(),
+  active: integer('active').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdBy: text('created_by').notNull(),
+});
+
+/** Stripe delivery health. Event id and type only — the payload is not stored. */
+export const stripeWebhookReceipts = sqliteTable('stripe_webhook_receipts', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id').notNull().unique(),
+  eventType: text('event_type').notNull(),
+  receivedAt: integer('received_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
 /** Salted hash of the last login IP. Raw addresses are never stored. */

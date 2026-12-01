@@ -8,6 +8,7 @@ import {
   writePrefs,
   type Prefs,
 } from './lib/prefs';
+import { API_URL } from './lib/api';
 import { setSoundEnabled, soundEnabled } from './lib/sound';
 
 /** Header and accessibility behavior for the static home page, without hydrating the whole tree. */
@@ -33,6 +34,33 @@ export function enhanceHeader(): void {
   window.addEventListener('resize', () => {
     if (window.matchMedia('(min-width: 64rem)').matches) setMenu(false);
   });
+
+  void fetch(`${API_URL}/auth/me`, { credentials: 'include' })
+    .then((res) => res.json() as Promise<{ user?: { superRoot?: boolean } }>)
+    .then((body) => {
+      if (!body.user?.superRoot) return;
+      const list = nav?.querySelector('ul');
+      if (!list || list.querySelector('a[href="/super-duper"]')) return;
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = '/super-duper';
+      link.className = 'nav-super';
+      link.textContent = 'Super Duper';
+      item.append(link);
+      list.append(item);
+    })
+    .catch(() => undefined);
+  void fetch(`${API_URL}/ops/public`, { credentials: 'include' })
+    .then((res) => res.json() as Promise<{ banner?: string | null }>)
+    .then((body) => {
+      const text = body.banner?.trim();
+      if (!text || header.querySelector('.super-banner')) return;
+      const note = document.createElement('p');
+      note.className = 'super-banner';
+      note.textContent = text;
+      header.prepend(note);
+    })
+    .catch(() => undefined);
 
   const root = header.querySelector<HTMLElement>('.a11y');
   if (!root) return;

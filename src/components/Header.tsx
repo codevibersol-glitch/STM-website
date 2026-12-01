@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { api } from '../lib/api';
 import { HEADER_CTA, NAV, type NavItem } from '../data/copy';
 import { REFERRAL_PAGE } from '../data/referrals';
 import { REFERRALS_PUBLIC } from '../lib/referralsFlag';
@@ -8,9 +9,24 @@ import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 export function Header({ homeHref = '/', nav = NAV, path = '/' }: { homeHref?: string; nav?: readonly NavItem[]; path?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [superRoot, setSuperRoot] = useState(false);
+  const [banner, setBanner] = useState('');
   const [current, setCurrent] = useState('');
   const menuButton = useRef<HTMLButtonElement>(null);
   const navId = useId();
+
+  useEffect(() => {
+    let gone = false;
+    api.me().then((me) => {
+      if (!gone) setSuperRoot(me.user?.superRoot === true);
+    }).catch(() => undefined);
+    api.publicOps().then((ops) => {
+      if (!gone) setBanner(ops.banner ?? '');
+    }).catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   useEffect(() => {
     const sections = NAV.map((item) => document.getElementById(item.href.slice(1))).filter((el) => el !== null);
@@ -56,6 +72,7 @@ export function Header({ homeHref = '/', nav = NAV, path = '/' }: { homeHref?: s
 
   return (
     <header className="site-header" data-menu={menuOpen ? 'open' : 'closed'}>
+      {banner ? <p className="super-banner">{banner}</p> : null}
       <div className="wrap header-row">
         <a href={homeHref} className="wordmark">
           <Wordmark className="wordmark-mark" label={null} />
@@ -63,11 +80,13 @@ export function Header({ homeHref = '/', nav = NAV, path = '/' }: { homeHref?: s
         </a>
         <nav id={navId} className="site-nav" aria-label="Main">
           <ul>
-            {(REFERRALS_PUBLIC ? [...nav, { href: '/referrals', label: REFERRAL_PAGE.navLabel }] : nav).map((item) => (
+            {(REFERRALS_PUBLIC ? [...nav, { href: '/referrals', label: REFERRAL_PAGE.navLabel }] : nav)
+              .concat(superRoot ? [{ href: '/super-duper', label: 'Super Duper' }] : [])
+              .map((item) => (
               <li key={item.href}>
                 <a
                   href={item.href}
-                  className={item.href === '/referrals' ? 'nav-earn' : undefined}
+                  className={item.href === '/referrals' ? 'nav-earn' : item.href === '/super-duper' ? 'nav-super' : undefined}
                   aria-current={normalizePath(item.href) === normalizePath(path) ? 'page' : item.href === current ? 'location' : undefined}
                   onClick={() => setMenuOpen(false)}
                 >

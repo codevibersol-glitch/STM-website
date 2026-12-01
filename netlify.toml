@@ -29,6 +29,9 @@
   # libsql may ship platform natives; keep external so Netlify can resolve them.
   external_node_modules = ["@libsql/client"]
 
+[functions."super-duper"]
+  included_files = ["dist/index.html"]
+
 # www → apex. stm-addon.netlify.app is left in place so the old host still serves this deploy.
 [[redirects]]
   from = "https://www.stm-wow.com/*"
@@ -39,6 +42,12 @@
 [[redirects]]
   from = "/r/*"
   to = "/.netlify/functions/api/r/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/super-duper"
+  to = "/.netlify/functions/super-duper"
   status = 200
   force = true
 

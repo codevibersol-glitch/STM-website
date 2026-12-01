@@ -56,8 +56,16 @@ export class ReferralError extends Error {
   }
 }
 
+let referralsHeldOff = false;
+
+/** DB kill switch. The host env still has to be on before this can leave the program running. */
+export function setReferralsHeldOff(heldOff: boolean): void {
+  referralsHeldOff = heldOff;
+}
+
 export function referralsEnabled(): boolean {
-  return (process.env.REFERRALS_ENABLED ?? '').trim().toLowerCase() === 'true';
+  if ((process.env.REFERRALS_ENABLED ?? '').trim().toLowerCase() !== 'true') return false;
+  return !referralsHeldOff;
 }
 
 /** Live Stripe writes stay off unless production explicitly allows them. Test keys are allowed. */
@@ -1023,6 +1031,28 @@ export async function requestPayout(input: {
   }
 
   return { id: payoutId, status: stored.status, duplicate: false };
+}
+
+export async function approvePayout(payoutId: string, actorEmail: string) {
+  const row = await db.select().from(referralPayouts).where(eq(referralPayouts.id, payoutId)).get();
+  if (!row) throw new ReferralError('not_found', 404);
+  if (row.status === 'processing' || row.status === 'paid') return row;
+  if (row.status !== 'requested') throw new ReferralError('not_payable', 409);
+  await db
+    .update(referralPayouts)
+    .set({ status: 'processing', processedBy: actorEmail })
+    .where(eq(referralPayouts.id, payoutId))
+    .run();
+  await recordAudit({
+    actorEmail,
+    action: 'referral.payout_approved',
+    entityType: 'referral_payout',
+    entityId: payoutId,
+    userId: row.referrerUserId,
+    oldValue: { status: row.status },
+    newValue: { status: 'processing', amountCents: row.amountCents, firstCash: row.firstCash === 1 },
+  });
+  return { ...row, status: 'processing' };
 }
 
 export async function markPayoutPaid(payoutId: string, actorEmail: string, externalRef: string) {

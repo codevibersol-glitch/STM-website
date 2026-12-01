@@ -1,4 +1,5 @@
 import { client } from './index.ts';
+import { ensureSuperRootRole } from '../lib/superRoot.ts';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -225,6 +226,62 @@ CREATE TABLE IF NOT EXISTS referral_login_ips (
   ip_hash TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ops_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  active INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  created_by TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stripe_webhook_receipts (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL UNIQUE,
+  event_type TEXT NOT NULL,
+  received_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bot_presence (
+  license_id TEXT PRIMARY KEY REFERENCES licenses(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  updated_at INTEGER NOT NULL,
+  game_running INTEGER NOT NULL,
+  character_name TEXT,
+  class_name TEXT,
+  level INTEGER,
+  zone TEXT,
+  quest TEXT,
+  xp_per_hour INTEGER,
+  bot_version TEXT,
+  last_error TEXT,
+  session_minutes INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS bot_presence_history (
+  id TEXT PRIMARY KEY,
+  license_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  game_running INTEGER NOT NULL,
+  character_name TEXT,
+  class_name TEXT,
+  level INTEGER,
+  zone TEXT,
+  quest TEXT,
+  xp_per_hour INTEGER,
+  bot_version TEXT,
+  last_error TEXT,
+  session_minutes INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS bot_presence_history_license ON bot_presence_history (license_id, at);
 `;
 
 /**
@@ -243,6 +300,7 @@ WHERE NOT EXISTS (
 const ALTERS = [
   'ALTER TABLE licenses ADD COLUMN session_token TEXT',
   'ALTER TABLE licenses ADD COLUMN session_expires_at INTEGER',
+  'ALTER TABLE users ADD COLUMN role TEXT',
 ];
 
 let migrated = false;
@@ -274,6 +332,7 @@ export async function migrate(): Promise<void> {
   }
   await client.executeMultiple(SQL);
   for (const alter of ALTERS) await addColumnIfMissing(alter);
+  await ensureSuperRootRole();
   await client.execute(SNAPSHOT_SQL);
   migrated = true;
   console.log('stm-api schema ready');
