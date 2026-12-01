@@ -16,6 +16,7 @@ import {
   users,
 } from '../db/schema.ts';
 import { recordAudit } from './audit.ts';
+import { cashRiskForUser, markCashHeld } from './stripePayouts.ts';
 import { id } from './ids.ts';
 import { isPlanId, PLANS, type PlanId } from './plans.ts';
 import { recordSubscriptionEvent } from './subscriptionEvents.ts';
@@ -829,6 +830,7 @@ export async function requestPayout(input: {
   amountCents: number;
   idempotencyKey: string;
   applyCredit?: CreditApplier;
+  applyTransfer?: (input: { userId: string; payoutId: string; amountCents: number; destination: string }) => Promise<{ externalRef: string }>;
   now?: Date;
 }): Promise<{ id: string; status: string; duplicate: boolean }> {
   if (!referralsEnabled()) throw new ReferralError('not_found', 404);
@@ -857,17 +859,22 @@ export async function requestPayout(input: {
     if (!plan || !isPlanId(plan.plan) || PLANS[plan.plan].billing !== 'month') throw new ReferralError('no_plan_to_extend');
   }
   if (input.method === 'cash') {
-    if (rail !== 'bank' && rail !== 'paypal' && rail !== 'crypto') throw new ReferralError('cash_rail_required');
     const open = await db
       .select()
       .from(referralPayouts)
       .where(eq(referralPayouts.referrerUserId, input.userId))
       .all();
-    if (open.some((row) => row.method === 'cash' && (row.status === 'requested' || row.status === 'processing'))) {
+    if (open.some((row) => row.method === 'cash' && (row.status === 'requested' || row.status === 'processing' || row.status === 'held'))) {
       throw new ReferralError('cash_already_open');
     }
     const profile = await db.select().from(referralPayoutProfiles).where(eq(referralPayoutProfiles.userId, input.userId)).get();
-    if (!profile?.cashDetailsEnc || profile.cashRail !== rail) throw new ReferralError('payout_details_missing');
+    if (rail === 'stripe_connect') {
+      if (!profile?.stripeConnectAccountId || profile.payoutsEnabled !== 1) throw new ReferralError('connect_not_ready');
+    } else if (rail !== 'bank' && rail !== 'paypal' && rail !== 'crypto') {
+      throw new ReferralError('cash_rail_required');
+    } else if (!profile?.cashDetailsEnc || profile.cashRail !== rail) {
+      throw new ReferralError('payout_details_missing');
+    }
   }
 
   const now = input.now ?? new Date();
@@ -932,6 +939,70 @@ export async function requestPayout(input: {
       .get();
     if (raced) return { id: raced.id, status: raced.status, duplicate: true };
     throw new ReferralError('payout_failed', 500);
+  }
+
+  if (input.method === 'cash' && rail === 'stripe_connect') {
+    const profile = await db.select().from(referralPayoutProfiles).where(eq(referralPayoutProfiles.userId, input.userId)).get();
+    const reasons = await cashRiskForUser(input.userId, 0, now);
+    if (reasons.length) {
+      await markCashHeld(payoutId, reasons, 'system');
+      return { id: payoutId, status: 'held', duplicate: false };
+    }
+    if (!input.applyTransfer || !profile?.stripeConnectAccountId) {
+      await db
+        .update(referralPayouts)
+        .set({ status: 'failed', failureReason: 'stripe_not_configured', processedAt: new Date() })
+        .where(eq(referralPayouts.id, payoutId))
+        .run();
+      await db.insert(referralLedger).values({
+        id: id('rled_'),
+        referrerUserId: input.userId,
+        kind: 'payout_failed',
+        amountCents: amount,
+        commissionId: null,
+        payoutId,
+        externalId: `payout_failed:${payoutId}`,
+        note: 'stripe_not_configured',
+        createdAt: new Date(),
+        createdBy: 'system',
+      }).run();
+      throw new ReferralError('stripe_not_configured', 503);
+    }
+    try {
+      const applied = await input.applyTransfer({
+        userId: input.userId,
+        payoutId,
+        amountCents: amount,
+        destination: profile.stripeConnectAccountId,
+      });
+      await db
+        .update(referralPayouts)
+        .set({ status: 'processing', externalRef: applied.externalRef, processedBy: 'system', failureReason: null })
+        .where(eq(referralPayouts.id, payoutId))
+        .run();
+      return { id: payoutId, status: 'processing', duplicate: false };
+    } catch (err) {
+      const message = err instanceof ReferralError ? err.code : 'transfer_failed';
+      await db
+        .update(referralPayouts)
+        .set({ status: 'failed', failureReason: message, processedAt: new Date() })
+        .where(eq(referralPayouts.id, payoutId))
+        .run();
+      await db.insert(referralLedger).values({
+        id: id('rled_'),
+        referrerUserId: input.userId,
+        kind: 'payout_failed',
+        amountCents: amount,
+        commissionId: null,
+        payoutId,
+        externalId: `payout_failed:${payoutId}`,
+        note: message,
+        createdAt: new Date(),
+        createdBy: 'system',
+      }).run();
+      if (err instanceof ReferralError) throw err;
+      throw new ReferralError(message, 502);
+    }
   }
 
   if (input.method === 'credit' && rail === 'days' && plan && isPlanId(plan.plan)) {
@@ -1273,6 +1344,9 @@ export async function dashboardFor(userId: string) {
           cashMask: profile.cashDetailsMask,
         }
       : null,
+    connect: {
+      payoutsEnabled: profile?.payoutsEnabled === 1,
+    },
     minimums: { creditCents: CREDIT_MIN_CENTS, cashCents: CASH_MIN_CENTS },
   };
 }

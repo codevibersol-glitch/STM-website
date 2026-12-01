@@ -84,7 +84,7 @@ describe('attention token', () => {
     assert.equal(wrong.status, 404);
     assert.equal(right.status, 200);
     const counts = await right.json();
-    assert.deepEqual(Object.keys(counts).sort(), ['commissionsReleasedToday', 'payoutsAwaitingApproval', 'reversalsToday']);
+    assert.deepEqual(Object.keys(counts).sort(), ['cashHolds', 'commissionsReleasedToday', 'payoutsAwaitingApproval', 'reversalsToday']);
     assert.equal(JSON.stringify(counts).includes('@'), false);
   });
 });

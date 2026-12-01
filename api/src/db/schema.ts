@@ -254,6 +254,8 @@ export const referralPayoutProfiles = sqliteTable('referral_payout_profiles', {
   cashDetailsEnc: text('cash_details_enc'),
   cashDetailsMask: text('cash_details_mask'),
   stripeConnectAccountId: text('stripe_connect_account_id'),
+  /** 1 after Stripe reports payouts_enabled on the Express account. */
+  payoutsEnabled: integer('payouts_enabled').notNull().default(0),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
 

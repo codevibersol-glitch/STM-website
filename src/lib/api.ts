@@ -99,6 +99,7 @@ export const api = {
     req<{ ok: boolean; mask: string | null }>('/referrals/payout-profile', { method: 'PUT', body: JSON.stringify(body) }),
   referralPayout: (body: { method: 'credit' | 'cash'; rail?: string; amountCents: number; idempotencyKey: string }) =>
     req<{ id: string; status: string; duplicate: boolean }>('/referrals/payouts', { method: 'POST', body: JSON.stringify(body) }),
+  referralConnect: () => req<{ url: string }>('/referrals/connect', { method: 'POST', body: '{}' }),
   superOverview: () => req<SuperOverview>('/super'),
   superCustomer: (accountId: string) => req<SuperCustomer>(`/super/customers/${accountId}`),
   superPost: (path: string, body: Record<string, unknown>) =>
@@ -120,6 +121,7 @@ export type ReferralDashboard = {
   lifetimeCents: number;
   nextReleaseAt: string | null;
   profile: { preferredMethod: string | null; cashRail: string | null; cashMask: string | null } | null;
+  connect?: { payoutsEnabled: boolean };
   minimums: { creditCents: number; cashCents: number };
 };
 
@@ -152,6 +154,7 @@ export type SuperOverview = {
     payoutsAwaitingApproval: number;
     commissionsReleasedToday: number;
     reversalsToday: number;
+    cashHolds?: number;
     payouts: SuperPayout[];
     released: Array<{ id: string; account: string; amountCents: number; at: string }>;
     reversals: Array<{ id: string; account: string; amountCents: number | null; at: string }>;
@@ -218,6 +221,7 @@ export type SuperPayout = {
   amountCents: number;
   status: string;
   firstCash: boolean;
+  holdReason?: string | null;
   requestedAt: string;
   externalRef: string | null;
   failureReason: string | null;

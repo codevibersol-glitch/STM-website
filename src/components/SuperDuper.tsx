@@ -103,6 +103,7 @@ export function SuperDuper() {
           <li className="plan"><h3>Payouts to approve</h3><p className="plan-price">{data.attention.payoutsAwaitingApproval}</p></li>
           <li className="plan"><h3>Released today</h3><p className="plan-price">{data.attention.commissionsReleasedToday}</p></li>
           <li className="plan"><h3>Reversals today</h3><p className="plan-price">{data.attention.reversalsToday}</p></li>
+          <li className="plan"><h3>Cash on hold</h3><p className="plan-price">{data.attention.cashHolds ?? 0}</p><p className="plan-note">Risk rules retry these. No approval is required.</p></li>
         </ul>
 
         <h2>Customers</h2>
@@ -224,8 +225,8 @@ export function SuperDuper() {
         </div>
         <p className="super-notice">
           {creditManual
-            ? 'Credit payouts are manual. REFERRALS_ALLOW_LIVE_STRIPE is off, so this screen records the credit and does not send it to Stripe.'
-            : 'Live Stripe credit is allowed by the host flag. This screen still does not send a Stripe credit. Record it only after it has been applied.'}
+            ? 'Credit and cash are sent by Stripe only when REFERRALS_ALLOW_LIVE_STRIPE is on. While it is off, nothing is paid from here.'
+            : 'Stripe is allowed to send EUR credit and Connect transfers. Holds retry on their own.'}
         </p>
         <label>Note or payment reference <input value={note} onChange={(event) => setNote(event.target.value)} /></label>
         <div className="super-scroll">
@@ -358,9 +359,7 @@ function PayoutRow({
         {row.method === 'cash' && row.status !== 'paid' && row.status !== 'failed' ? (
           <Confirm id={`paid-${row.id}`} pending={pending} label="Mark paid" onAsk={onAsk} onRun={() => onRun(`paid-${row.id}`, { action: 'paid', note })} />
         ) : null}
-        {row.method === 'credit' && row.status !== 'paid' ? (
-          <Confirm id={`credit-${row.id}`} pending={pending} label="Record manual credit" onAsk={onAsk} onRun={() => onRun(`credit-${row.id}`, { action: 'creditManual', note })} />
-        ) : null}
+        {row.status === 'held' ? <span>Held: {row.holdReason ?? 'risk'}. Retries automatically.</span> : null}
         {row.status !== 'paid' && row.status !== 'failed' ? (
           <Confirm id={`no-${row.id}`} pending={pending} label="Reject" onAsk={onAsk} onRun={() => onRun(`no-${row.id}`, { action: 'reject', note: note || 'rejected' })} />
         ) : null}

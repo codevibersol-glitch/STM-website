@@ -301,6 +301,7 @@ const ALTERS = [
   'ALTER TABLE licenses ADD COLUMN session_token TEXT',
   'ALTER TABLE licenses ADD COLUMN session_expires_at INTEGER',
   'ALTER TABLE users ADD COLUMN role TEXT',
+  'ALTER TABLE referral_payout_profiles ADD COLUMN payouts_enabled INTEGER NOT NULL DEFAULT 0',
 ];
 
 let migrated = false;

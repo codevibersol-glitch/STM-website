@@ -174,6 +174,7 @@ export async function attentionCounts(now = new Date()): Promise<{
     payoutsAwaitingApproval: payouts.filter((row) => row.status === 'requested').length,
     commissionsReleasedToday: ledger.filter((row) => row.kind === 'accrual').length,
     reversalsToday: ledger.filter((row) => row.kind === 'reversal').length,
+    cashHolds: payouts.filter((row) => row.status === 'held').length,
   };
 }
 
@@ -209,6 +210,7 @@ async function payoutQueue() {
     amountCents: row.amountCents,
     status: row.status,
     firstCash: row.firstCash === 1,
+    holdReason: row.failureReason,
     requestedAt: row.requestedAt.toISOString(),
     externalRef: row.externalRef,
     failureReason: row.failureReason,
@@ -560,7 +562,6 @@ export async function runPayoutAction(input: {
     const row = await db.select().from(referralPayouts).where(eq(referralPayouts.id, input.payoutId)).get();
     if (!row) throw new Error('not_found');
     if (row.method !== 'cash') throw new Error('not_cash');
-    if (row.firstCash === 1 && row.status === 'requested') throw new Error('needs_approval');
     await markPayoutPaid(input.payoutId, input.actorEmail, input.note?.trim() || 'manual');
     return;
   }

@@ -21,6 +21,10 @@ import {
   savePayoutProfile,
   stripeLiveWritesAllowed,
 } from '../lib/referrals.ts';
+import { creditBalanceParams, stripeIdempotencyKey, transferParams } from '../lib/stripePayouts.ts';
+import { db } from '../db/index.ts';
+import { referralPayoutProfiles } from '../db/schema.ts';
+import { eq } from 'drizzle-orm';
 
 const hits = new Map<string, { n: number; reset: number }>();
 
@@ -123,6 +127,55 @@ referralRoutes.put('/payout-profile', requireUser, async (c) => {
   }
 });
 
+referralRoutes.post('/connect', requireUser, async (c) => {
+  if (!referralsEnabled()) return disabled(c);
+  if (!stripeLiveWritesAllowed(env.stripeSecret)) return c.json({ error: 'stripe_live_blocked' }, 503);
+  const user = c.get('user');
+  const stripe = new Stripe(env.stripeSecret);
+  const existing = await db.select().from(referralPayoutProfiles).where(eq(referralPayoutProfiles.userId, user.id)).get();
+  let accountId = existing?.stripeConnectAccountId ?? null;
+  if (!accountId) {
+    const account = await stripe.accounts.create(
+      {
+        type: 'express',
+        country: (process.env.REFERRAL_CONNECT_COUNTRY ?? 'ES').slice(0, 2),
+        email: user.email,
+        capabilities: { transfers: { requested: true } },
+        metadata: { userId: user.id },
+        business_type: 'individual',
+      },
+      { idempotencyKey: stripeIdempotencyKey('connect', user.id) },
+    );
+    accountId = account.id;
+    const now = new Date();
+    if (existing) {
+      await db
+        .update(referralPayoutProfiles)
+        .set({ stripeConnectAccountId: accountId, cashRail: 'stripe_connect', updatedAt: now })
+        .where(eq(referralPayoutProfiles.userId, user.id))
+        .run();
+    } else {
+      await db.insert(referralPayoutProfiles).values({
+        userId: user.id,
+        preferredMethod: 'cash',
+        cashRail: 'stripe_connect',
+        cashDetailsEnc: null,
+        cashDetailsMask: null,
+        stripeConnectAccountId: accountId,
+        payoutsEnabled: 0,
+        updatedAt: now,
+      }).run();
+    }
+  }
+  const link = await stripe.accountLinks.create({
+    account: accountId,
+    type: 'account_onboarding',
+    refresh_url: `${env.publicUrl}/referrals?connect=refresh`,
+    return_url: `${env.publicUrl}/referrals?connect=return`,
+  });
+  return c.json({ url: link.url });
+});
+
 referralRoutes.post('/payouts', requireUser, async (c) => {
   if (!referralsEnabled()) return disabled(c);
   const user = c.get('user');
@@ -130,7 +183,7 @@ referralRoutes.post('/payouts', requireUser, async (c) => {
   const body = z
     .object({
       method: z.enum(['credit', 'cash']),
-      rail: z.enum(['stripe_balance', 'days', 'bank', 'paypal', 'crypto']).optional(),
+      rail: z.enum(['stripe_balance', 'days', 'bank', 'paypal', 'crypto', 'stripe_connect']).optional(),
       amountCents: z.number().int().positive().max(5_000_000),
       idempotencyKey: z.string().min(8).max(80),
     })
@@ -152,20 +205,30 @@ referralRoutes.post('/payouts', requireUser, async (c) => {
               const stripe = new Stripe(env.stripeSecret);
               let customerId = args.stripeCustomerId;
               if (!customerId) {
-                const customer = await stripe.customers.create({
-                  email: args.email,
-                  metadata: { userId: args.userId },
-                });
+                const customer = await stripe.customers.create(
+                  { email: args.email, metadata: { userId: args.userId } },
+                  { idempotencyKey: stripeIdempotencyKey('customer', args.userId) },
+                );
                 customerId = customer.id;
                 await rememberStripeCustomer(args.userId, customerId);
               }
-              const txn = await stripe.customers.createBalanceTransaction(customerId, {
-                amount: -args.amountCents,
-                currency: 'eur',
-                description: 'STM referral credit',
-                metadata: { payoutId: args.payoutId, userId: args.userId },
-              });
+              const txn = await stripe.customers.createBalanceTransaction(
+                customerId,
+                creditBalanceParams(args.amountCents, args.payoutId, args.userId),
+                { idempotencyKey: stripeIdempotencyKey('credit', args.payoutId) },
+              );
               return { externalRef: txn.id, stripeCustomerId: customerId };
+            }
+          : undefined,
+      applyTransfer:
+        body.data.method === 'cash' && body.data.rail === 'stripe_connect'
+          ? async (args) => {
+              if (!stripeLiveWritesAllowed(env.stripeSecret)) throw new ReferralError('stripe_live_blocked', 503);
+              const stripe = new Stripe(env.stripeSecret);
+              const transfer = await stripe.transfers.create(transferParams(args.amountCents, args.destination, args.payoutId), {
+                idempotencyKey: stripeIdempotencyKey('transfer', args.payoutId),
+              });
+              return { externalRef: transfer.id };
             }
           : undefined,
     });

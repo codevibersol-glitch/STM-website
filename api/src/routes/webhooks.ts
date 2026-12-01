@@ -19,6 +19,7 @@ import {
   safeReferral,
 } from '../lib/referrals.ts';
 import { recordStripeReceipt } from '../lib/stripeHealth.ts';
+import { applyConnectWebhook } from '../lib/stripePayouts.ts';
 
 export const webhookRoutes = new Hono();
 
@@ -223,6 +224,21 @@ webhookRoutes.post('/stripe', async (c) => {
         chargeId,
         disputeId: dispute.id,
         outcome: dispute.status === 'won' ? 'won' : 'lost',
+      });
+    });
+  }
+
+  if (
+    event.type === 'account.updated' ||
+    event.type === 'transfer.created' ||
+    event.type === 'transfer.reversed' ||
+    event.type === 'payout.failed'
+  ) {
+    await safeReferral(event.type, async () => {
+      await applyConnectWebhook({
+        type: event.type,
+        account: event.account ?? null,
+        data: { object: event.data.object as unknown as Record<string, unknown> },
       });
     });
   }
