@@ -255,7 +255,7 @@ On Telegram or Discord: send a message to @HugeKush on Telegram, or to @hugekush
 
 **Do you collect any data?**
 
-Buying needs an account (email and password) so we can bill you and issue a license key. Cloudflare Web Analytics counts visits and does not use cookies. The build and support stay on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords.
+Buying needs an account (email and password) so we can bill you and issue a license key. Cloudflare Web Analytics counts visits and does not use cookies. The build and support stay on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords. If you agree on a referral link, a first-party cookie named stm_ref stores that code for 60 days so a new account can be attached to the person who shared it.
 
 **Is it allowed by Blizzard, and can my account be affected?**
 
@@ -297,7 +297,7 @@ You write and send this message in Telegram. The page does not send the template
 
 - The WoW leveling and accessibility tool. Play the adventure, skip the grind.
 - Talk to us on Telegram or Discord: @HugeKush
-- Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords.
+- Buying needs an account. Delivery stays on Telegram. A running bot reports character, level, zone, quest, and pace. No extra addresses and no passwords. A referral link can set a first-party cookie named stm_ref for 60 days, only after you agree, so a new account can be attached to the person who shared the link. The cookie stores the code only.
 - World of Warcraft, WoW and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. STM is not affiliated with, endorsed by or sponsored by Blizzard Entertainment.
 - Built on the work of julianperrott and Xian55.
 

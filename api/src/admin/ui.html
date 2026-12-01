@@ -596,6 +596,33 @@
           </table>
         </div>
       </section>
+
+      <section id="referrals-card" class="card hidden">
+        <div class="row" style="justify-content: space-between;">
+          <h2 style="margin: 0;">Referrals</h2>
+          <div class="row">
+            <button class="btn-ghost" type="button" id="refresh-referrals">Refresh</button>
+            <button class="btn-ghost" type="button" id="release-referrals">Release due earnings</button>
+            <button class="btn-ghost" type="button" id="backfill-referrals">Backfill codes (dry run)</button>
+          </div>
+        </div>
+        <p class="muted">Cash queue. Mark paid only after the money has left. The first cash payout needs a manual check. Payout details stay masked and are not written here.</p>
+        <div style="overflow-x: auto; margin-top: 0.75rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Amount</th>
+                <th>Rail</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="referrals-body"></tbody>
+          </table>
+        </div>
+        <p id="referrals-msg" class="ok hidden"></p>
+      </section>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -633,16 +660,54 @@
         const me = await api('/auth/me');
         if (!me.user?.admin) {
           show($('login-card'), true);
-          for (const id of ['app-card', 'users-card', 'crypto-card', 'crm-card', 'buyers-card', 'sale-card', 'detail-card']) {
+          for (const id of ['app-card', 'users-card', 'crypto-card', 'crm-card', 'buyers-card', 'sale-card', 'detail-card', 'referrals-card']) {
             show($(id), false);
           }
           return false;
         }
         $('who').textContent = me.user.email;
         show($('login-card'), false);
-        for (const id of ['crm-card', 'buyers-card', 'sale-card', 'app-card', 'users-card', 'crypto-card']) show($(id), true);
-        await Promise.all([loadUsers(), loadCrypto(), refreshCrm()]);
+        for (const id of ['crm-card', 'buyers-card', 'sale-card', 'app-card', 'users-card', 'crypto-card', 'referrals-card']) show($(id), true);
+        await Promise.all([loadUsers(), loadCrypto(), refreshCrm(), loadReferrals()]);
         return true;
+      }
+
+      async function loadReferrals() {
+        const body = $('referrals-body');
+        if (!body) return;
+        body.innerHTML = '';
+        let data;
+        try {
+          data = await api('/admin/referrals/payouts?status=requested');
+        } catch (err) {
+          $('referrals-msg').textContent = err.message || String(err);
+          show($('referrals-msg'), true);
+          return;
+        }
+        show($('referrals-msg'), false);
+        for (const row of data.payouts || []) {
+          const tr = document.createElement('tr');
+          const euros = ((row.amountCents || 0) / 100).toFixed(2);
+          tr.innerHTML = `<td>${row.email || ''}${row.firstCash ? '<div class="muted">first cash payout</div>' : ''}</td><td>€${euros}</td><td>${row.rail}</td><td>${row.status}</td><td></td>`;
+          const paid = document.createElement('button');
+          paid.type = 'button';
+          paid.className = 'btn-gold';
+          paid.textContent = 'Mark paid';
+          paid.onclick = async () => {
+            const externalRef = prompt('Payment reference (bank, Wise, PayPal or tx id)');
+            if (!externalRef) return;
+            paid.disabled = true;
+            try {
+              await api('/admin/referrals/payouts/' + row.id + '/paid', { method: 'POST', body: JSON.stringify({ externalRef }) });
+              await loadReferrals();
+            } catch (err) {
+              alert(err.message || String(err));
+              paid.disabled = false;
+            }
+          };
+          tr.lastElementChild.appendChild(paid);
+          body.appendChild(tr);
+        }
       }
 
       async function loadUsers() {
@@ -1651,6 +1716,25 @@
       });
 
       $('refresh-users').addEventListener('click', () => loadUsers().catch((e) => alert(e.message)));
+      $('refresh-referrals').addEventListener('click', () => loadReferrals().catch((e) => alert(e.message)));
+      $('release-referrals').addEventListener('click', async () => {
+        try {
+          const data = await api('/admin/referrals/release', { method: 'POST', body: '{}' });
+          $('referrals-msg').textContent = 'Released ' + data.released;
+          show($('referrals-msg'), true);
+        } catch (err) {
+          alert(err.message || String(err));
+        }
+      });
+      $('backfill-referrals').addEventListener('click', async () => {
+        try {
+          const data = await api('/admin/referrals/backfill', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
+          $('referrals-msg').textContent = 'Missing codes: ' + data.missing + (data.dryRun ? ' (dry run, nothing written)' : '');
+          show($('referrals-msg'), true);
+        } catch (err) {
+          alert(err.message || String(err));
+        }
+      });
       $('refresh-crypto').addEventListener('click', () => loadCrypto().catch((e) => alert(e.message)));
       $('copy-key').addEventListener('click', async () => {
         await navigator.clipboard.writeText($('license-key').textContent);

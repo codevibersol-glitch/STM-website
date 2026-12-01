@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { getCookie } from 'hono/cookie';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
@@ -14,10 +15,19 @@ import {
 } from '../lib/auth.ts';
 import { entitlementForUser } from '../lib/entitlement.ts';
 import { hashPassword, id, verifyPassword } from '../lib/ids.ts';
+import {
+  REF_COOKIE,
+  attributeNewAccount,
+  clientIp,
+  ensureReferralCode,
+  recordLoginIp,
+  referralsEnabled,
+} from '../lib/referrals.ts';
 
 const creds = z.object({
   email: z.string().email().max(200),
   password: z.string().min(8).max(200),
+  referralCode: z.string().max(32).optional(),
 });
 
 export const authRoutes = new Hono();
@@ -38,6 +48,25 @@ authRoutes.post('/register', async (c) => {
     createdAt: new Date(),
   };
   await db.insert(users).values(user).run();
+  if (referralsEnabled()) {
+    try {
+      await ensureReferralCode(user.id);
+      const formCode = body.data.referralCode?.trim();
+      const cookieCode = getCookie(c, REF_COOKIE);
+      const code = formCode || cookieCode;
+      if (code) {
+        await attributeNewAccount({
+          userId: user.id,
+          email,
+          code,
+          source: formCode ? 'form' : 'cookie',
+          ip: clientIp(c.req.raw.headers),
+        });
+      }
+    } catch (err) {
+      console.error(`referral register hook failed: ${err instanceof Error ? err.message : 'error'}`);
+    }
+  }
   const sessionId = await createSession(user.id);
   setSessionCookie(c, sessionId);
   return c.json({ id: user.id, email: user.email });
@@ -53,6 +82,13 @@ authRoutes.post('/login', async (c) => {
     return c.json({ error: 'bad_credentials' }, 401);
   }
 
+  if (referralsEnabled()) {
+    try {
+      await recordLoginIp(user.id, clientIp(c.req.raw.headers));
+    } catch (err) {
+      console.error(`referral login hook failed: ${err instanceof Error ? err.message : 'error'}`);
+    }
+  }
   const sessionId = await createSession(user.id);
   setSessionCookie(c, sessionId);
   return c.json({ id: user.id, email: user.email });

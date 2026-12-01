@@ -19,6 +19,7 @@ import {
   parsePaidAt,
 } from '../lib/crm.ts';
 import { recordAudit } from '../lib/audit.ts';
+import { accrueCommission, safeReferral } from '../lib/referrals.ts';
 import { CrmEditError, updateBuyer } from '../lib/crmEdit.ts';
 import { activateEntitlement } from '../lib/entitlement.ts';
 import { hashPassword, id } from '../lib/ids.ts';
@@ -146,6 +147,7 @@ crmRoutes.post('/manual-sale', async (c) => {
       notes: z.string().max(4000).optional(),
       tags: z.union([z.string().max(700), z.array(z.string().max(32)).max(20)]).optional(),
       source: z.enum(['telegram', 'website', 'reddit', 'other']).optional(),
+      referralEligible: z.boolean().optional(),
     })
     .safeParse(await c.req.json().catch(() => null));
   if (!body.success || !isPlanId(body.data.plan)) return c.json({ error: 'invalid_body' }, 400);
@@ -183,15 +185,30 @@ crmRoutes.post('/manual-sale', async (c) => {
     await db.insert(users).values(user).run();
   }
 
+  const saleRef = id('sale_');
   const result = await activateEntitlement({
     userId: user.id,
     plan: body.data.plan,
     provider: 'manual',
-    providerEventId: `manual_${id('sale_')}`,
+    providerEventId: `manual_${saleRef}`,
     amountCents,
     currency: body.data.currency.trim().toLowerCase(),
     paidAt,
   });
+
+  if (body.data.referralEligible === true && !result.duplicate) {
+    await safeReferral('manual-sale', () =>
+      accrueCommission({
+        referredUserId: user.id,
+        plan: body.data.plan,
+        sourceType: 'manual',
+        sourceRef: `manual:${saleRef}`,
+        baseCents: amountCents,
+        grossCents: amountCents,
+        now: paidAt,
+      }),
+    );
+  }
 
   const notes = body.data.notes?.trim() ? body.data.notes.trim() : undefined;
   await saveProfile(user.id, {

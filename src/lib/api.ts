@@ -57,8 +57,11 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   me: () => req<MeResponse>('/auth/me'),
-  register: (email: string, password: string) =>
-    req<{ id: string; email: string }>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  register: (email: string, password: string, referralCode?: string) =>
+    req<{ id: string; email: string }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, ...(referralCode ? { referralCode } : {}) }),
+    }),
   login: (email: string, password: string) =>
     req<{ id: string; email: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => req<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
@@ -89,4 +92,46 @@ export const api = {
       activePending: CryptoCheckout | null;
       wallets: CryptoCheckout['wallets'];
     }>('/checkout/crypto/pending'),
+  referralMe: () => req<ReferralDashboard>('/referrals/me'),
+  referralReferred: () => req<{ referred: ReferralRow[] }>('/referrals/referred'),
+  referralPayouts: () => req<{ payouts: ReferralPayout[] }>('/referrals/payouts'),
+  referralProfile: (body: { preferredMethod?: 'credit' | 'cash' | null; cashRail?: 'bank' | 'paypal' | 'crypto' | null; cashDetail?: string | null }) =>
+    req<{ ok: boolean; mask: string | null }>('/referrals/payout-profile', { method: 'PUT', body: JSON.stringify(body) }),
+  referralPayout: (body: { method: 'credit' | 'cash'; rail?: string; amountCents: number; idempotencyKey: string }) =>
+    req<{ id: string; status: string; duplicate: boolean }>('/referrals/payouts', { method: 'POST', body: JSON.stringify(body) }),
+};
+
+export type ReferralDashboard = {
+  code: string | null;
+  linkPath: string | null;
+  clicks30d: number;
+  signups: number;
+  paying: number;
+  activeSubscriptions: number;
+  pendingCents: number;
+  heldCents: number;
+  availableCents: number;
+  paidCents: number;
+  lifetimeCents: number;
+  nextReleaseAt: string | null;
+  profile: { preferredMethod: string | null; cashRail: string | null; cashMask: string | null } | null;
+  minimums: { creditCents: number; cashCents: number };
+};
+
+export type ReferralRow = {
+  emailMask: string;
+  signedUpAt: string;
+  plan: string | null;
+  status: string;
+  earnedCents: number;
+};
+
+export type ReferralPayout = {
+  id: string;
+  method: string;
+  rail: string;
+  amountCents: number;
+  status: string;
+  requestedAt: string;
+  firstCash: boolean;
 };

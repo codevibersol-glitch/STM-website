@@ -1,7 +1,9 @@
 # Netlify co-deploy: static stm-website + stm-api as a Function under /api/*
 
 [build]
-  command = "node scripts/sync-api.mjs && npm run build"
+  # Do not run scripts/sync-api.mjs here. A full sync would also ship unrelated API
+  # tables. Referral files are already copied into api/. See DEPLOY-REFERRALS.md.
+  command = "npm run build"
   publish = "dist"
   functions = "netlify/functions"
 
@@ -32,6 +34,12 @@
   from = "https://www.stm-wow.com/*"
   to = "https://stm-wow.com/:splat"
   status = 301
+  force = true
+
+[[redirects]]
+  from = "/r/*"
+  to = "/.netlify/functions/api/r/:splat"
+  status = 200
   force = true
 
 [[redirects]]

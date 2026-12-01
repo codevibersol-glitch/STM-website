@@ -1,7 +1,7 @@
 import { SITE_DESCRIPTION, SITE_TITLE } from './data/site.ts';
 
 /** Routes the site actually ships. The client and the prerender must agree on these. */
-export const ROUTES = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/results', '/pricing', '/account', '/faq', '/guide', '/install'] as const;
+export const ROUTES = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/results', '/pricing', '/account', '/faq', '/guide', '/install', '/referrals'] as const;
 
 export type RoutePath = (typeof ROUTES)[number];
 
@@ -92,6 +92,13 @@ export const ROUTE_META: readonly RouteMeta[] = [
     description: 'Install STM-Setup.exe on Windows, including the unsigned-publisher warning, administrator rights and first launch.',
     indexable: true,
     priority: 0.8,
+  },
+  {
+    path: '/referrals',
+    title: 'STM Referral Program | STM',
+    description: 'Refer a new STM account and earn a share of FLEX, GO and Founder payments for as long as they stay subscribed.',
+    indexable: true,
+    priority: 0.6,
   },
 ] as const satisfies readonly RouteMeta[];
 

@@ -1,5 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type CryptoAsset, type CryptoCheckout, type Entitlement, type PlanId } from '../lib/api';
+import { api, type CryptoAsset, type CryptoCheckout, type Entitlement, type PlanId, type ReferralDashboard } from '../lib/api';
+import { referralPrefill } from './Referrals';
+import { ReferralPromo } from './ReferralPromo';
+import { REFERRALS_PUBLIC } from '../lib/referralsFlag';
 import { PRICING, billingWords, formatPrice } from '../data/pricing';
 import { TELEGRAM_HANDLE, TELEGRAM_URL } from '../data/site';
 
@@ -36,6 +39,8 @@ export function Account() {
   const [mode, setMode] = useState<Mode>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
+  const [referral, setReferral] = useState<ReferralDashboard | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +56,15 @@ export function Account() {
     setEntitlement(me.entitlement);
     if (!me.user) {
       setCryptoPay(null);
+      setReferral(null);
       return me;
+    }
+    if (REFERRALS_PUBLIC) {
+      try {
+        setReferral(await api.referralMe());
+      } catch {
+        setReferral(null);
+      }
     }
     try {
       const pending = await api.cryptoPending();
@@ -71,6 +84,7 @@ export function Account() {
   };
 
   useEffect(() => {
+    setReferralCode(referralPrefill());
     void refresh()
       .catch(() => undefined)
       .finally(() => setLoaded(true));
@@ -81,7 +95,7 @@ export function Account() {
     setBusy(true);
     setError(null);
     try {
-      if (mode === 'register') await api.register(email, password);
+      if (mode === 'register') await api.register(email, password, referralCode.trim() || undefined);
       else await api.login(email, password);
       await refresh();
     } catch (err) {
@@ -163,6 +177,7 @@ export function Account() {
     return (
       <section id="account" className="section" aria-labelledby="account-title">
         <div className="wrap">
+          <ReferralPromo />
           <p className="eyebrow">Account</p>
           <h1 id="account-title" className="section-title">Account and STM key</h1>
           <p className="section-intro">Loading account…</p>
@@ -175,6 +190,7 @@ export function Account() {
     return (
       <section id="account" className="section" aria-labelledby="account-title">
         <div className="wrap narrow">
+          <ReferralPromo />
           <p className="eyebrow">Account</p>
           <h1 id="account-title" className="section-title">
             {mode === 'register' ? 'Create your STM account' : 'Sign in'}
@@ -188,6 +204,16 @@ export function Account() {
               Email
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
+            {mode === 'register' ? (
+              <label>
+                Referral code (optional)
+                <input
+                  value={referralCode}
+                  autoComplete="off"
+                  onChange={(e) => setReferralCode(e.target.value)}
+                />
+              </label>
+            ) : null}
             <label>
               Password
               <input
@@ -242,6 +268,24 @@ export function Account() {
             Sign out
           </button>
         </p>
+
+        {REFERRALS_PUBLIC && referral?.code ? (
+          <article className="plan plan-highlight account-referral">
+            <p className="plan-ribbon">Referrals</p>
+            <h2>Your code</h2>
+            <p className="plan-price">{referral.code}</p>
+            <p className="plan-note">
+              Available {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.availableCents / 100)}
+              {' · '}
+              Pending {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.pendingCents / 100)}
+            </p>
+            <a className="btn btn-gold" href="/referrals">
+              Open the referral dashboard
+            </a>
+          </article>
+        ) : REFERRALS_PUBLIC ? (
+          <ReferralPromo />
+        ) : null}
 
         {entitlement?.active ? (
           <div className="plan account-card">

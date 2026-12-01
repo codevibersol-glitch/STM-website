@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { HEADER_CTA, NAV, type NavItem } from '../data/copy';
+import { REFERRAL_PAGE } from '../data/referrals';
+import { REFERRALS_PUBLIC } from '../lib/referralsFlag';
 import { normalizePath } from '../routes';
 import { A11yToolbar } from './A11yToolbar';
 import { Icon } from './Icon';
@@ -61,10 +63,11 @@ export function Header({ homeHref = '/', nav = NAV, path = '/' }: { homeHref?: s
         </a>
         <nav id={navId} className="site-nav" aria-label="Main">
           <ul>
-            {nav.map((item) => (
+            {(REFERRALS_PUBLIC ? [...nav, { href: '/referrals', label: REFERRAL_PAGE.navLabel }] : nav).map((item) => (
               <li key={item.href}>
                 <a
                   href={item.href}
+                  className={item.href === '/referrals' ? 'nav-earn' : undefined}
                   aria-current={normalizePath(item.href) === normalizePath(path) ? 'page' : item.href === current ? 'location' : undefined}
                   onClick={() => setMenuOpen(false)}
                 >

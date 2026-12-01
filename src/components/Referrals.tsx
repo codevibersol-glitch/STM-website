@@ -1,0 +1,372 @@
+import { useEffect, useState } from 'react';
+import { REFERRAL_PAGE } from '../data/referrals';
+import { DEFAULT_SITE_URL } from '../data/site';
+import { api, type ReferralDashboard, type ReferralPayout, type ReferralRow } from '../lib/api';
+import { referralCodeFromLocation } from '../refCapture';
+import { Icon } from './Icon';
+
+function euros(cents: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+}
+
+export function Referrals() {
+  const [ready, setReady] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
+  const [dash, setDash] = useState<ReferralDashboard | null>(null);
+  const [rows, setRows] = useState<ReferralRow[]>([]);
+  const [payouts, setPayouts] = useState<ReferralPayout[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [method, setMethod] = useState<'credit' | 'cash' | null>(null);
+  const [rail, setRail] = useState<'stripe_balance' | 'days' | 'bank' | 'paypal' | 'crypto'>('stripe_balance');
+  const [amount, setAmount] = useState('');
+  const [detail, setDetail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const page = REFERRAL_PAGE;
+
+  const load = async () => {
+    const me = await api.me();
+    setEmail(me.user?.email ?? null);
+    if (!me.user) {
+      setDash(null);
+      return;
+    }
+    const [board, referred, history] = await Promise.all([
+      api.referralMe(),
+      api.referralReferred(),
+      api.referralPayouts(),
+    ]);
+    setDash(board);
+    setRows(referred.referred);
+    setPayouts(history.payouts);
+  };
+
+  useEffect(() => {
+    void load()
+      .catch(() => undefined)
+      .finally(() => setReady(true));
+  }, []);
+
+  const link = dash?.code ? `${DEFAULT_SITE_URL}/r/${dash.code}` : '';
+
+  const copyLink = async () => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(`${page.shareText} ${link}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const withdraw = async () => {
+    if (!dash || !method) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const amountCents = Math.round(Number(amount) * 100);
+      if (method === 'cash' && detail.trim()) {
+        await api.referralProfile({
+          preferredMethod: 'cash',
+          cashRail: rail === 'bank' || rail === 'paypal' || rail === 'crypto' ? rail : 'paypal',
+          cashDetail: detail.trim(),
+        });
+      }
+      await api.referralPayout({
+        method,
+        rail: method === 'credit' ? (rail === 'days' ? 'days' : 'stripe_balance') : rail === 'days' || rail === 'stripe_balance' ? 'paypal' : rail,
+        amountCents,
+        idempotencyKey: crypto.randomUUID().replace(/-/g, ''),
+      });
+      setAmount('');
+      setDetail('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'payout_failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="referral-page">
+      <section id="referrals" className="referral-hero" aria-labelledby="referrals-title">
+        <div className="wrap">
+          <p className="eyebrow">{page.eyebrow}</p>
+          <h1 id="referrals-title" className="section-title">
+            {page.title}
+          </h1>
+          <p className="section-intro">{page.lead}</p>
+          <p className="referral-hero-cta">
+            {ready && email && link ? (
+              <button type="button" className="btn btn-gold btn-lg" onClick={() => void copyLink()}>
+                {copied ? 'Copied' : page.ctaSignedIn}
+              </button>
+            ) : (
+              <a className="btn btn-gold btn-lg" href="/account">
+                {page.ctaSignedOut}
+              </a>
+            )}
+          </p>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="referral-steps-title">
+        <div className="wrap">
+          <h2 id="referral-steps-title" className="section-title">
+            {page.stepsTitle}
+          </h2>
+          <ol className="referral-steps">
+            {page.steps.map((step) => (
+              <li key={step.title} className="plan">
+                <span className="referral-step-icon" aria-hidden="true">
+                  <Icon name={step.icon} />
+                </span>
+                <h3>{step.title}</h3>
+                <p className="plan-note">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="referral-earn-title">
+        <div className="wrap">
+          <h2 id="referral-earn-title" className="section-title">
+            {page.earnTitle}
+          </h2>
+          <p className="section-intro">{page.earnIntro}</p>
+          <ul className="plans referral-earn">
+            {page.earnRows.map((row) => (
+              <li key={row.plan} className={row.plan === 'GO' ? 'plan plan-highlight' : 'plan'}>
+                <h3>{row.plan}</h3>
+                <p className="plan-when">They pay {row.price}</p>
+                <p className="plan-price">
+                  {row.earn}
+                  <span className="plan-billing">{row.when}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="referral-example">
+            <strong>
+              {page.exampleTitle} = {page.exampleEarn}
+            </strong>{' '}
+            {page.exampleNote}
+          </p>
+          <p>{page.paidBody}</p>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="referral-payout-title">
+        <div className="wrap">
+          <h2 id="referral-payout-title" className="section-title">
+            {page.takeTitle}
+          </h2>
+          <p className="section-intro">{page.takeIntro}</p>
+          <div className="referral-pay">
+            <article className="plan">
+              <h3>{page.creditTitle}</h3>
+              <p className="plan-note">{page.creditBody}</p>
+            </article>
+            <article className="plan plan-highlight">
+              <h3>{page.cashTitle}</h3>
+              <p className="plan-note">{page.cashBody}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="referral-rules-title">
+        <div className="wrap">
+          <h2 id="referral-rules-title" className="section-title">
+            {page.rulesTitle}
+          </h2>
+          <div className="faq">
+            <details>
+              <summary>
+                <span>{page.rulesTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <ul>
+                {page.rules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+            </details>
+            <details>
+              <summary>
+                <span>{page.cookieTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <p className="faq-answer">{page.cookieBody}</p>
+            </details>
+            <details id="referral-terms">
+              <summary>
+                <span>{page.termsTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <ul>
+                {page.terms.map((term) => (
+                  <li key={term}>{term}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="referral-faq-title">
+        <div className="wrap">
+          <h2 id="referral-faq-title" className="section-title">
+            {page.faqTitle}
+          </h2>
+          <div className="faq">
+            {page.faq.map((item) => (
+              <details key={item.q}>
+                <summary>
+                  <span>{item.q}</span>
+                  <Icon name="chevron" className="icon faq-marker" />
+                </summary>
+                <p className="faq-answer">{item.a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="section-intro">{page.support}</p>
+        </div>
+      </section>
+
+      {ready && email && dash ? (
+        <section id="your-link" className="section referral-dash" aria-labelledby="your-link-title">
+          <div className="wrap">
+            <h2 id="your-link-title" className="section-title">
+              Your link
+            </h2>
+            <p className="section-intro">
+              Signed in as <strong>{email}</strong>
+            </p>
+            <article className="plan plan-highlight referral-link-card">
+              <p className="plan-when">Your code</p>
+              <p className="plan-price">{dash.code}</p>
+              <p>
+                <a href={link}>{link}</a>
+              </p>
+              <p className="plan-note">{page.shareText}</p>
+              <button type="button" className="btn btn-gold" onClick={() => void copyLink()}>
+                {copied ? 'Copied' : page.ctaSignedIn}
+              </button>
+            </article>
+            <ul className="referral-stats">
+              <li className="plan"><span>Clicks</span><strong>{dash.clicks30d}</strong></li>
+              <li className="plan"><span>Sign-ups</span><strong>{dash.signups}</strong></li>
+              <li className="plan"><span>Paying</span><strong>{dash.paying}</strong></li>
+              <li className="plan"><span>Pending</span><strong>{euros(dash.pendingCents)}</strong></li>
+              <li className="plan"><span>Available</span><strong>{euros(dash.availableCents)}</strong></li>
+              <li className="plan"><span>Paid out</span><strong>{euros(dash.paidCents)}</strong></li>
+            </ul>
+            {dash.nextReleaseAt ? <p>Next release {new Date(dash.nextReleaseAt).toLocaleDateString()}</p> : null}
+
+            <h2 className="section-title">People you referred</h2>
+            {rows.length === 0 ? (
+              <p>No sign-ups yet.</p>
+            ) : (
+              <div className="referral-table-wrap">
+                <table className="referral-table">
+                  <caption className="sr-only">People you referred</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Account</th>
+                      <th scope="col">Signed up</th>
+                      <th scope="col">Plan</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Earned</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={`${row.emailMask}-${row.signedUpAt}`}>
+                        <td>{row.emailMask}</td>
+                        <td>{new Date(row.signedUpAt).toLocaleDateString()}</td>
+                        <td>{row.plan ?? '—'}</td>
+                        <td>{row.status}</td>
+                        <td>{euros(row.earnedCents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <h2 className="section-title">Withdraw</h2>
+            <p className="section-intro">Pick one. Neither is selected for you.</p>
+            <div className="referral-pay">
+              <button type="button" className={method === 'credit' ? 'plan plan-highlight' : 'plan'} onClick={() => setMethod('credit')}>
+                <h3>{page.creditTitle}</h3>
+                <p className="plan-note">From the credit minimum. Applied to a later invoice, or as extra days.</p>
+              </button>
+              <button type="button" className={method === 'cash' ? 'plan plan-highlight' : 'plan'} onClick={() => { setMethod('cash'); setRail('paypal'); }}>
+                <h3>{page.cashTitle}</h3>
+                <p className="plan-note">From the cash minimum. Paid by hand to bank, PayPal, or crypto.</p>
+              </button>
+            </div>
+            {method ? (
+              <div className="account-form referral-withdraw">
+                <label>
+                  Amount in EUR
+                  <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </label>
+                {method === 'credit' ? (
+                  <label>
+                    Apply as
+                    <select value={rail === 'days' ? 'days' : 'stripe_balance'} onChange={(e) => setRail(e.target.value === 'days' ? 'days' : 'stripe_balance')}>
+                      <option value="stripe_balance">Stripe balance on the next invoice</option>
+                      <option value="days">Extra days on a monthly plan</option>
+                    </select>
+                  </label>
+                ) : (
+                  <>
+                    <label>
+                      Pay to
+                      <select value={rail === 'bank' || rail === 'crypto' ? rail : 'paypal'} onChange={(e) => setRail(e.target.value as 'bank' | 'paypal' | 'crypto')}>
+                        <option value="bank">Bank or Wise</option>
+                        <option value="paypal">PayPal</option>
+                        <option value="crypto">Crypto address</option>
+                      </select>
+                    </label>
+                    <label>
+                      Details
+                      <input value={detail} autoComplete="off" onChange={(e) => setDetail(e.target.value)} />
+                    </label>
+                    {dash.profile?.cashMask ? <p>Saved details: {dash.profile.cashMask}</p> : null}
+                  </>
+                )}
+                <button type="button" className="btn btn-gold" disabled={busy} onClick={() => void withdraw()}>
+                  Request withdrawal
+                </button>
+                {error ? <p className="form-error">{error}</p> : null}
+              </div>
+            ) : null}
+            {payouts.length > 0 ? (
+              <ul className="referral-history">
+                {payouts.map((row) => (
+                  <li key={row.id}>
+                    {euros(row.amountCents)} · {row.method} · {row.status}
+                    {row.firstCash ? ' · first cash payout' : ''}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No withdrawals yet.</p>
+            )}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export function referralPrefill(): string {
+  if (typeof window === 'undefined') return '';
+  return referralCodeFromLocation() ?? '';
+}
