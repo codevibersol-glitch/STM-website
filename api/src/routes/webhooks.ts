@@ -271,30 +271,46 @@ async function accrueStripeInvoice(invoice: Stripe.Invoice, stripe: Stripe) {
   });
 }
 
+function ipnSecret(): string {
+  return (process.env.NOWPAYMENTS_IPN_SECRET ?? '').trim();
+}
+
 function verifyNowpayments(raw: string, signature: string | undefined): boolean {
-  if (!env.nowpaymentsIpnSecret || !signature) return false;
-  const digest = createHmac('sha512', env.nowpaymentsIpnSecret).update(raw).digest('hex');
-  try {
-    return timingSafeEqual(Buffer.from(digest), Buffer.from(signature));
-  } catch {
-    return false;
-  }
+  const secret = ipnSecret();
+  if (!secret || !signature) return false;
+  const digest = createHmac('sha512', secret).update(raw).digest('hex');
+  const left = Buffer.from(digest);
+  const right = Buffer.from(signature);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+/** The paid amount must be the published plan price, in EUR. No fallback and no other currency. */
+function pricedCents(plan: PlanId, priceAmount: unknown, priceCurrency: unknown): number | null {
+  if (typeof priceAmount !== 'number' || !Number.isFinite(priceAmount)) return null;
+  if (String(priceCurrency ?? '').trim().toLowerCase() !== 'eur') return null;
+  const cents = Math.round(priceAmount * 100);
+  return cents === PLANS[plan].amountCents ? cents : null;
 }
 
 webhookRoutes.post('/nowpayments', async (c) => {
   const raw = await c.req.text();
   const sig = c.req.header('x-nowpayments-sig');
-  if (env.nowpaymentsIpnSecret && !verifyNowpayments(raw, sig)) {
-    return c.json({ error: 'bad_signature' }, 400);
-  }
+  if (!ipnSecret()) return c.json({ error: 'ipn_secret_missing' }, 401);
+  if (!verifyNowpayments(raw, sig)) return c.json({ error: 'bad_signature' }, 401);
 
-  const payload = JSON.parse(raw) as {
+  let payload: {
     payment_status?: string;
     order_id?: string;
     payment_id?: string | number;
     price_amount?: number;
     price_currency?: string;
   };
+  try {
+    payload = JSON.parse(raw) as typeof payload;
+  } catch {
+    return c.json({ error: 'bad_body' }, 400);
+  }
 
   const status = (payload.payment_status ?? '').toLowerCase();
   if (status !== 'finished' && status !== 'confirmed') {
@@ -306,11 +322,12 @@ webhookRoutes.post('/nowpayments', async (c) => {
   const userId = parts[0];
   const plan = parts[1];
   if (!userId || !plan || !isPlanId(plan)) return c.json({ error: 'bad_order' }, 400);
+  const amountCents = pricedCents(plan, payload.price_amount, payload.price_currency);
+  if (amountCents == null) return c.json({ error: 'price_mismatch' }, 400);
 
   const user = await db.select().from(users).where(eq(users.id, userId)).get();
   if (!user) return c.json({ error: 'unknown_user' }, 404);
 
-  const amountCents = Math.round((payload.price_amount ?? PLANS[plan].amountCents / 100) * 100);
   await activateEntitlement({
     userId,
     plan,
@@ -318,7 +335,7 @@ webhookRoutes.post('/nowpayments', async (c) => {
     providerRef: String(payload.payment_id ?? ''),
     providerEventId: `now_${payload.payment_id ?? payload.order_id}`,
     amountCents,
-    currency: (payload.price_currency ?? 'eur').toLowerCase(),
+    currency: 'eur',
   });
   await safeReferral('nowpayments', () =>
     accrueCommission({
