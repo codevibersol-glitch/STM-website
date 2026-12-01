@@ -1,6 +1,7 @@
 import { desc } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { stripeWebhookReceipts } from '../db/schema.ts';
+import { isUniqueViolation } from './dbErrors.ts';
 import { id } from './ids.ts';
 
 /** Stores the event id and type only. The payload can carry personal data, so it is not kept. */
@@ -16,8 +17,7 @@ export async function recordStripeReceipt(eventId: string, eventType: string, re
       })
       .run();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!/unique|constraint/i.test(msg)) throw err;
+    if (!isUniqueViolation(err)) throw err;
   }
 }
 

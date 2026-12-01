@@ -26,6 +26,7 @@ export const subscriptions = sqliteTable('subscriptions', {
   status: text('status').notNull(), // active | past_due | canceled | expired
   provider: text('provider').notNull(), // stripe | crypto | manual | nowpayments | trial
   providerRef: text('provider_ref'),
+  currentPeriodStart: integer('current_period_start', { mode: 'timestamp_ms' }),
   currentPeriodEnd: integer('current_period_end', { mode: 'timestamp_ms' }),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -189,9 +190,9 @@ export const referralAttributions = sqliteTable('referral_attributions', {
     .notNull()
     .references(() => users.id),
   code: text('code').notNull(),
-  source: text('source').notNull(),
+  source: text('source').notNull(), // cookie | form | admin
   attributedAt: integer('attributed_at', { mode: 'timestamp_ms' }).notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // active | flagged | void
   flagReason: text('flag_reason'),
   signupIpHash: text('signup_ip_hash'),
   signupEmailNorm: text('signup_email_norm'),
@@ -204,7 +205,10 @@ export const referralDailyStats = sqliteTable('referral_daily_stats', {
   clicks: integer('clicks').notNull(),
 });
 
-/** One row per paid invoice. amount_cents is the original commission and is not rewritten. */
+/**
+ * One row per paid invoice. amount_cents is the original commission and is not rewritten.
+ * Refunds add ledger rows. reversed_cents is not stored.
+ */
 export const referralCommissions = sqliteTable('referral_commissions', {
   id: text('id').primaryKey(),
   referrerUserId: text('referrer_user_id')
@@ -221,7 +225,7 @@ export const referralCommissions = sqliteTable('referral_commissions', {
   rateBps: integer('rate_bps').notNull(),
   amountCents: integer('amount_cents').notNull(),
   currency: text('currency').notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // pending | available | consumed | held | reversed | void
   accruedAt: integer('accrued_at', { mode: 'timestamp_ms' }).notNull(),
   availableAt: integer('available_at', { mode: 'timestamp_ms' }).notNull(),
   stripeInvoiceId: text('stripe_invoice_id'),
@@ -235,7 +239,7 @@ export const referralCommissions = sqliteTable('referral_commissions', {
 export const referralLedger = sqliteTable('referral_ledger', {
   id: text('id').primaryKey(),
   referrerUserId: text('referrer_user_id').notNull(),
-  kind: text('kind').notNull(),
+  kind: text('kind').notNull(), // accrual | reversal | payout | payout_failed | adjustment
   amountCents: integer('amount_cents').notNull(),
   commissionId: text('commission_id'),
   payoutId: text('payout_id'),
@@ -264,11 +268,11 @@ export const referralPayouts = sqliteTable('referral_payouts', {
   referrerUserId: text('referrer_user_id')
     .notNull()
     .references(() => users.id),
-  method: text('method').notNull(),
+  method: text('method').notNull(), // credit | cash
   rail: text('rail').notNull(),
   amountCents: integer('amount_cents').notNull(),
   currency: text('currency').notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // requested | processing | paid | failed | cancelled | held
   externalRef: text('external_ref'),
   idempotencyKey: text('idempotency_key').notNull(),
   requestedAt: integer('requested_at', { mode: 'timestamp_ms' }).notNull(),
@@ -314,6 +318,15 @@ export const stripeWebhookReceipts = sqliteTable('stripe_webhook_receipts', {
   eventId: text('event_id').notNull().unique(),
   eventType: text('event_type').notNull(),
   receivedAt: integer('received_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** An attributed payment that did not become a commission. No payment payload is stored. */
+export const referralAlerts = sqliteTable('referral_alerts', {
+  id: text('id').primaryKey(),
+  kind: text('kind').notNull(),
+  sourceRef: text('source_ref').notNull().unique(),
+  detail: text('detail'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
 /** Salted hash of the last login IP. Raw addresses are never stored. */

@@ -10,6 +10,7 @@ import { isPlanId, PLANS, type PlanId } from '../lib/plans.ts';
 import {
   accrueCommission,
   applyReversal,
+  noteMissingCommission,
   cashBaseExcludingTax,
   checkoutPaymentBaseCents,
   holdCommissionForDispute,
@@ -18,6 +19,7 @@ import {
   resolveDispute,
   safeReferral,
 } from '../lib/referrals.ts';
+import { readInvoice } from '../lib/stripeInvoice.ts';
 import { recordStripeReceipt } from '../lib/stripeHealth.ts';
 import { applyConnectWebhook } from '../lib/stripePayouts.ts';
 
@@ -65,18 +67,28 @@ webhookRoutes.post('/stripe', async (c) => {
     await safeReferral('checkout.session.completed', async () => {
       if (!userId) return;
       await rememberStripeCustomer(userId, session.customer);
-      if (session.mode === 'payment' && plan) {
+      if (session.mode === 'payment' && plan && session.payment_status === 'paid') {
+        const currency = (session.currency ?? '').toLowerCase();
+        if (currency !== 'eur') {
+          await noteMissingCommission(`stripe_payment:${session.id}`, userId, 'non_eur');
+          return;
+        }
         const base = checkoutPaymentBaseCents(session.amount_total ?? 0, session.total_details?.amount_tax ?? 0);
-        const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
-        await accrueCommission({
+        const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null;
+        const fingerprint = await cardFingerprint(stripe, null, pi);
+        const accrued = await accrueCommission({
           referredUserId: userId,
           plan,
           sourceType: 'stripe_payment',
           sourceRef: `stripe_payment:${pi ?? session.id}`,
           baseCents: base,
           grossCents: session.amount_total ?? base,
-          stripePaymentIntentId: pi ?? null,
+          stripePaymentIntentId: pi,
+          cardFingerprint: fingerprint,
         });
+        if (accrued.status === 'skipped' && accrued.reason !== 'no_attribution' && accrued.reason !== 'disabled') {
+          await noteMissingCommission(`stripe_payment:${pi ?? session.id}`, userId, accrued.reason ?? 'skipped');
+        }
       }
     });
   }
@@ -91,15 +103,10 @@ webhookRoutes.post('/stripe', async (c) => {
       return c.json({ received: true, skipped: 'subscription_create' });
     }
 
-    const subRef = (invoice as Stripe.Invoice & { subscription?: string | { id: string } | null }).subscription;
-    const subId =
-      typeof subRef === 'string' ? subRef : subRef && typeof subRef === 'object' ? subRef.id : null;
-
-    const subDetails = (
-      invoice as Stripe.Invoice & { subscription_details?: { metadata?: Stripe.Metadata | null } | null }
-    ).subscription_details;
-    let userId = subDetails?.metadata?.userId ?? invoice.metadata?.userId ?? null;
-    let plan = planFromMeta(subDetails?.metadata) ?? planFromMeta(invoice.metadata);
+    const read = readInvoice(invoice as unknown as Record<string, unknown>);
+    const subId = read.subscriptionId;
+    let userId = read.userId ?? invoice.metadata?.userId ?? null;
+    let plan = planFromMeta(read.plan ? { plan: read.plan } : null) ?? planFromMeta(invoice.metadata);
 
     if (subId && (!userId || !plan)) {
       const sub = await stripe.subscriptions.retrieve(subId);
@@ -211,17 +218,19 @@ webhookRoutes.post('/stripe', async (c) => {
   if (event.type === 'charge.dispute.created' || event.type === 'charge.dispute.funds_withdrawn' || event.type === 'charge.dispute.closed') {
     const dispute = event.data.object as Stripe.Dispute;
     const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+    const paymentIntentId = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
     await safeReferral(event.type, async () => {
       if (event.type === 'charge.dispute.created') {
-        await holdCommissionForDispute({ chargeId });
+        await holdCommissionForDispute({ chargeId, paymentIntentId });
         return;
       }
       if (event.type === 'charge.dispute.funds_withdrawn') {
-        await resolveDispute({ chargeId, disputeId: dispute.id, outcome: 'lost' });
+        await resolveDispute({ chargeId, paymentIntentId, disputeId: dispute.id, outcome: 'lost' });
         return;
       }
       await resolveDispute({
         chargeId,
+        paymentIntentId,
         disputeId: dispute.id,
         outcome: dispute.status === 'won' ? 'won' : 'lost',
       });
@@ -246,48 +255,62 @@ webhookRoutes.post('/stripe', async (c) => {
   return c.json({ received: true });
 });
 
+async function cardFingerprint(stripe: Stripe, chargeId: string | null, paymentIntentId: string | null): Promise<string | null> {
+  try {
+    if (chargeId) {
+      const charge = await stripe.charges.retrieve(chargeId);
+      return charge.payment_method_details?.card?.fingerprint ?? null;
+    }
+    if (paymentIntentId) {
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] });
+      const charge = intent.latest_charge;
+      if (charge && typeof charge === 'object') return charge.payment_method_details?.card?.fingerprint ?? null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 async function accrueStripeInvoice(invoice: Stripe.Invoice, stripe: Stripe) {
-  const loose = invoice as Stripe.Invoice & {
-    subscription?: string | { id: string } | null;
-    charge?: string | { id: string } | null;
-    payment_intent?: string | { id: string } | null;
-    tax?: number | null;
-    total_excluding_tax?: number | null;
-  };
-  const subRef = loose.subscription;
-  const subId = typeof subRef === 'string' ? subRef : subRef && typeof subRef === 'object' ? subRef.id : null;
-  const subDetails = (
-    invoice as Stripe.Invoice & { subscription_details?: { metadata?: Stripe.Metadata | null } | null }
-  ).subscription_details;
-  let userId = subDetails?.metadata?.userId ?? invoice.metadata?.userId ?? null;
-  let plan = planFromMeta(subDetails?.metadata) ?? planFromMeta(invoice.metadata);
-  if (subId && (!userId || !plan)) {
-    const sub = await stripe.subscriptions.retrieve(subId);
+  const read = readInvoice(invoice as unknown as Record<string, unknown>);
+  let userId = read.userId ?? invoice.metadata?.userId ?? null;
+  let plan = planFromMeta(read.plan ? { plan: read.plan } : null) ?? planFromMeta(invoice.metadata);
+  if (read.subscriptionId && (!userId || !plan)) {
+    const sub = await stripe.subscriptions.retrieve(read.subscriptionId);
     userId = userId ?? sub.metadata?.userId ?? null;
     plan = plan ?? planFromMeta(sub.metadata);
   }
   if (!userId || !plan) return;
-  const chargeId = typeof loose.charge === 'string' ? loose.charge : loose.charge?.id ?? null;
-  const pi = typeof loose.payment_intent === 'string' ? loose.payment_intent : loose.payment_intent?.id ?? null;
+  const sourceRef = `stripe_invoice:${invoice.id}`;
+  if (read.currency !== 'eur') {
+    await noteMissingCommission(sourceRef, userId, 'non_eur');
+    return;
+  }
   const customer = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
   await rememberStripeCustomer(userId, customer);
   const base = cashBaseExcludingTax({
-    amountPaid: invoice.amount_paid ?? 0,
-    total: invoice.total,
-    tax: loose.tax,
-    totalExcludingTax: loose.total_excluding_tax,
+    amountPaid: read.amountPaid,
+    total: read.total,
+    tax: read.tax,
+    totalExcludingTax: read.totalExcludingTax,
   });
-  await accrueCommission({
+  const fingerprint = await cardFingerprint(stripe, read.chargeId, read.paymentIntentId);
+  const accrued = await accrueCommission({
     referredUserId: userId,
     plan,
     sourceType: 'stripe_invoice',
-    sourceRef: `stripe_invoice:${invoice.id}`,
+    sourceRef,
     baseCents: base,
-    grossCents: invoice.amount_paid ?? base,
+    grossCents: read.amountPaid || base,
     stripeInvoiceId: invoice.id,
-    stripeChargeId: chargeId,
-    stripePaymentIntentId: pi,
+    stripeChargeId: read.chargeId,
+    stripePaymentIntentId: read.paymentIntentId,
+    cardFingerprint: fingerprint,
   });
+  if (accrued.status === 'skipped' && accrued.reason !== 'no_attribution' && accrued.reason !== 'disabled') {
+    await noteMissingCommission(sourceRef, userId, accrued.reason ?? 'skipped');
+  }
 }
 
 function ipnSecret(): string {

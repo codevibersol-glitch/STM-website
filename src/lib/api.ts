@@ -155,6 +155,7 @@ export type SuperOverview = {
     commissionsReleasedToday: number;
     reversalsToday: number;
     cashHolds?: number;
+    missingCommissions?: number;
     payouts: SuperPayout[];
     released: Array<{ id: string; account: string; amountCents: number; at: string }>;
     reversals: Array<{ id: string; account: string; amountCents: number | null; at: string }>;

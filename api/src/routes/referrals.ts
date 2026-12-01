@@ -21,23 +21,11 @@ import {
   savePayoutProfile,
   stripeLiveWritesAllowed,
 } from '../lib/referrals.ts';
+import { hitRateLimit } from '../lib/rateLimit.ts';
 import { creditBalanceParams, stripeIdempotencyKey, transferParams } from '../lib/stripePayouts.ts';
 import { db } from '../db/index.ts';
 import { referralPayoutProfiles } from '../db/schema.ts';
 import { eq } from 'drizzle-orm';
-
-const hits = new Map<string, { n: number; reset: number }>();
-
-function limited(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now();
-  const row = hits.get(key);
-  if (!row || row.reset < now) {
-    hits.set(key, { n: 1, reset: now + windowMs });
-    return false;
-  }
-  row.n += 1;
-  return row.n > max;
-}
 
 function disabled(c: { json: (b: unknown, s: number) => Response }) {
   return c.json({ error: 'not_found' }, 404);
@@ -53,7 +41,7 @@ referralRoutes.use('*', async (c, next) => {
 referralRoutes.post('/visit', async (c) => {
   if (!referralsEnabled()) return disabled(c);
   const ip = clientIp(c.req.raw.headers);
-  if (limited(`visit:${ip || 'none'}`, 30, 60_000)) return c.json({ error: 'rate_limited' }, 429);
+  if (await hitRateLimit(`visit:${ip || 'none'}`, 30, 60_000)) return c.json({ error: 'rate_limited' }, 429);
   const body = z
     .object({ code: z.string().min(3).max(32), countClick: z.boolean().optional() })
     .safeParse(await c.req.json().catch(() => null));
@@ -179,7 +167,7 @@ referralRoutes.post('/connect', requireUser, async (c) => {
 referralRoutes.post('/payouts', requireUser, async (c) => {
   if (!referralsEnabled()) return disabled(c);
   const user = c.get('user');
-  if (limited(`payout:${user.id}`, 8, 60_000)) return c.json({ error: 'rate_limited' }, 429);
+  if (await hitRateLimit(`payout:${user.id}`, 8, 60_000)) return c.json({ error: 'rate_limited' }, 429);
   const body = z
     .object({
       method: z.enum(['credit', 'cash']),
@@ -189,6 +177,9 @@ referralRoutes.post('/payouts', requireUser, async (c) => {
     })
     .safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid_body' }, 400);
+  const rail = body.data.rail ?? (body.data.method === 'cash' ? '' : 'stripe_balance');
+  const stripeRail = (body.data.method === 'credit' && rail === 'stripe_balance') || (body.data.method === 'cash' && rail === 'stripe_connect');
+  if (stripeRail && !stripeLiveWritesAllowed(env.stripeSecret)) return c.json({ error: 'stripe_live_blocked' }, 503);
 
   try {
     const result = await requestPayout({

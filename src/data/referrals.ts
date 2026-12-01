@@ -69,11 +69,11 @@ export const REFERRAL_PAGE = {
     'Do not claim the tool is hidden, free of account risk, or endorsed. The risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
   ],
   cookieTitle: 'The referral cookie',
-  cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. You can skip the cookie and type the code when you create an account. The cookie is not used to advertise to you.`,
+  cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. A saved code is used when that code is still active. A code typed at signup is used only when there is no saved code, or the saved code is no longer active. The cookie is not used to advertise to you.`,
   termsTitle: 'Program terms',
   terms: [
     `This program pays ${program.ratePercent}% of collected FLEX and GO payments for the life of that subscription, and ${program.ratePercent}% once on Founder. Only those three plans count.`,
-    'Attribution is last link wins until the new account is created, then it is locked. One referrer per account.',
+    'A saved referral code is used when that code is still active. A code typed at signup is used only when there is no saved code, or the saved code is no longer active. After the new account is created, the attachment is locked. One referrer per account.',
     `Earnings are held ${program.holdDays} days. Credit withdrawals start at ${creditMin} and cash withdrawals start at ${cashMin} per request.`,
     'Self-referral, fake accounts, shared cards, and disposable email addresses earn nothing. We may hold or cancel earnings, disable a code, and refuse a payout when activity looks like fraud or breaks these terms.',
     'You are responsible for your own tax. These terms are not tax advice.',
@@ -111,5 +111,5 @@ export const REFERRAL_PAGE = {
     },
   ],
   support: `Questions go to ${TELEGRAM_HANDLE} on Telegram.`,
-  shareText: `I use STM for the repetitive parts of WoW Forever. ${RISK_ANSWER} Here is my link:`,
+  shareText: 'I use STM for the repetitive parts of WoW Forever. Here is my link:',
 } as const;

@@ -8,6 +8,7 @@ import {
   licenses,
   opsSettings,
   payments,
+  referralAlerts,
   referralAttributions,
   referralCodes,
   referralCommissions,
@@ -175,6 +176,7 @@ export async function attentionCounts(now = new Date()): Promise<{
     commissionsReleasedToday: ledger.filter((row) => row.kind === 'accrual').length,
     reversalsToday: ledger.filter((row) => row.kind === 'reversal').length,
     cashHolds: payouts.filter((row) => row.status === 'held').length,
+    missingCommissions: (await db.select().from(referralAlerts).where(eq(referralAlerts.kind, 'missing_commission')).all()).length,
   };
 }
 

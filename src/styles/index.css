@@ -3522,6 +3522,15 @@ html[data-motion="reduce"] .embers {
   margin-top: 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--c-line, rgb(255 255 255 / 0.12));
+  text-align: left;
+}
+
+.referral-dash p,
+.referral-dash h2,
+.referral-dash li,
+.referral-dash td,
+.referral-dash th {
+  text-align: left;
 }
 
 .ref-banner {

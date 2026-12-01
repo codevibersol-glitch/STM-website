@@ -9,6 +9,16 @@ function euros(cents: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 }
 
+function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
+}
+
+function payoutMessage(err: unknown): string {
+  const code = err instanceof Error ? err.message : 'payout_failed';
+  if (code === 'stripe_live_blocked') return 'Stripe payouts are off right now. Nothing was saved. Try again after they are switched on, or choose extra days if that option is available.';
+  return code;
+}
+
 export function Referrals() {
   const [ready, setReady] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
@@ -83,7 +93,7 @@ export function Referrals() {
       setDetail('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'payout_failed');
+      setError(payoutMessage(err));
     } finally {
       setBusy(false);
     }
@@ -265,7 +275,7 @@ export function Referrals() {
               <li className="plan"><span>Available</span><strong>{euros(dash.availableCents)}</strong></li>
               <li className="plan"><span>Paid out</span><strong>{euros(dash.paidCents)}</strong></li>
             </ul>
-            {dash.nextReleaseAt ? <p>Next release {new Date(dash.nextReleaseAt).toLocaleDateString()}</p> : null}
+            {dash.nextReleaseAt ? <p>Next release {formatDay(dash.nextReleaseAt)}</p> : null}
 
             <h2 className="section-title">People you referred</h2>
             {rows.length === 0 ? (
@@ -287,7 +297,7 @@ export function Referrals() {
                     {rows.map((row) => (
                       <tr key={`${row.emailMask}-${row.signedUpAt}`}>
                         <td>{row.emailMask}</td>
-                        <td>{new Date(row.signedUpAt).toLocaleDateString()}</td>
+                        <td>{formatDay(row.signedUpAt)}</td>
                         <td>{row.plan ?? '—'}</td>
                         <td>{row.status}</td>
                         <td>{euros(row.earnedCents)}</td>

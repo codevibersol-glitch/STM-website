@@ -48,8 +48,11 @@ const newPage = renderApp('/new');
 const installPage = renderApp('/install');
 const accountPage = renderApp('/account');
 const referralsPage = renderApp('/referrals');
+const termsPage = renderApp('/terms');
+const privacyPage = renderApp('/privacy');
+const loginPage = renderApp('/login');
 /** Every shipped page, so a claim has to be true somewhere on the site, not only on the home scroll. */
-const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage, accountPage, referralsPage].join('\n');
+const html = [home, play, guide, resultsPage, pricingPage, faqPage, builderPage, charactersPage, talentsPage, newPage, installPage, accountPage, referralsPage, termsPage, privacyPage, loginPage].join('\n');
 const renderedRoutes = new Map(ROUTE_META.map((meta) => [meta.path, renderApp(meta.path)]));
 const head = headTags(DEFAULT_SITE_URL);
 const notFound = renderNotFound();
@@ -105,7 +108,7 @@ describe('Telegram is the only channel', () => {
   const hrefs = anchors.map((a) => /href="([^"]*)"/.exec(a)?.[1] ?? '');
 
   it('links only to the page itself, Telegram or Discord', () => {
-    const internalHrefs = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/install', '/pricing', '/account', '/faq', '/results', '/guide', '/referrals'];
+    const internalHrefs = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/install', '/pricing', '/account', '/faq', '/results', '/guide', '/referrals', '/terms', '/privacy', '/login'];
     for (const href of hrefs) {
       const path = href.split('#')[0] || href;
       const internal = href.startsWith('#') || internalHrefs.includes(path);

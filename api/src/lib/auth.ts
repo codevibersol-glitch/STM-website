@@ -37,7 +37,20 @@ export async function userFromSession(sessionId: string | undefined): Promise<Au
   }
   const user = await db.select().from(users).where(eq(users.id, row.userId)).get();
   if (!user) return null;
-  return { id: user.id, email: user.email, admin: isAdmin(user.email), superRoot: isSuperRoot(user.email, user.role) };
+  let role = user.role;
+  if (isSuperRoot(user.email, role) && role !== 'super-root') {
+    role = 'super-root';
+    await db.update(users).set({ role }).where(eq(users.id, user.id)).run();
+  } else if (!role && isAdmin(user.email)) {
+    role = 'admin';
+    await db.update(users).set({ role }).where(eq(users.id, user.id)).run();
+  }
+  return {
+    id: user.id,
+    email: user.email,
+    admin: role === 'admin' || role === 'super-root',
+    superRoot: role === 'super-root',
+  };
 }
 
 export function setSessionCookie(c: Context, sessionId: string) {

@@ -10,6 +10,8 @@ import {
   users,
 } from '../db/schema.ts';
 import { recordAudit } from './audit.ts';
+import { isUniqueViolation } from './dbErrors.ts';
+import { liveStripeContextAllowed } from './deployGuard.ts';
 import { env } from './env.ts';
 import { id } from './ids.ts';
 
@@ -177,7 +179,7 @@ export function referralStripeWritesAllowed(secret = env.stripeSecret): boolean 
   const key = secret.trim();
   if (key.startsWith('sk_test_') || key.startsWith('rk_test_')) return true;
   if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) {
-    return (process.env.REFERRALS_ALLOW_LIVE_STRIPE ?? '').trim().toLowerCase() === 'true';
+    return liveStripeContextAllowed(key) && (process.env.REFERRALS_ALLOW_LIVE_STRIPE ?? '').trim().toLowerCase() === 'true';
   }
   return false;
 }
@@ -251,8 +253,7 @@ export async function applyConnectWebhook(event: ConnectEvent): Promise<void> {
         createdBy: 'stripe',
       }).run();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!/unique|constraint/i.test(msg)) throw err;
+      if (!isUniqueViolation(err)) throw err;
     }
     await recordAudit({
       actorEmail: 'stripe',

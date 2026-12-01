@@ -104,6 +104,7 @@ export function SuperDuper() {
           <li className="plan"><h3>Released today</h3><p className="plan-price">{data.attention.commissionsReleasedToday}</p></li>
           <li className="plan"><h3>Reversals today</h3><p className="plan-price">{data.attention.reversalsToday}</p></li>
           <li className="plan"><h3>Cash on hold</h3><p className="plan-price">{data.attention.cashHolds ?? 0}</p><p className="plan-note">Risk rules retry these. No approval is required.</p></li>
+          <li className="plan"><h3>Paid, no commission</h3><p className="plan-price">{data.attention.missingCommissions ?? 0}</p><p className="plan-note">An attributed payment did not become a commission. Often a currency other than EUR.</p></li>
         </ul>
 
         <h2>Customers</h2>

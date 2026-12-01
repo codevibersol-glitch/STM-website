@@ -4,6 +4,7 @@ import { client, db } from '../db/index.ts';
 import {
   billingCustomers,
   licenses,
+  referralAlerts,
   referralAttributions,
   referralCardFingerprints,
   referralCodes,
@@ -16,6 +17,8 @@ import {
   users,
 } from '../db/schema.ts';
 import { recordAudit } from './audit.ts';
+import { isUniqueViolation } from './dbErrors.ts';
+import { liveStripeContextAllowed } from './deployGuard.ts';
 import { cashRiskForUser, markCashHeld } from './stripePayouts.ts';
 import { id } from './ids.ts';
 import { isPlanId, PLANS, type PlanId } from './plans.ts';
@@ -75,7 +78,7 @@ export function stripeLiveWritesAllowed(secret: string): boolean {
   if (!key) return false;
   if (key.startsWith('sk_test_') || key.startsWith('rk_test_')) return true;
   if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) {
-    return (process.env.REFERRALS_ALLOW_LIVE_STRIPE ?? '').trim().toLowerCase() === 'true';
+    return liveStripeContextAllowed(key) && (process.env.REFERRALS_ALLOW_LIVE_STRIPE ?? '').trim().toLowerCase() === 'true';
   }
   return false;
 }
@@ -135,9 +138,18 @@ export function hashIp(ip: string, salt = process.env.REFERRAL_IP_SALT || proces
   return createHash('sha256').update(`${salt}:${ip.trim()}`).digest('hex');
 }
 
+/** Netlify sets this and the client cannot spoof it. X-Forwarded-For is ignored. */
 export function clientIp(headers: { get(name: string): string | null | undefined }): string {
-  const forwarded = headers.get('x-forwarded-for') ?? headers.get('x-real-ip') ?? '';
-  return forwarded.split(',')[0]?.trim() || '';
+  return (headers.get('x-nf-client-connection-ip') ?? '').trim();
+}
+
+/** A remembered referral link wins when its code is still active. Otherwise the typed code is used. */
+export function chooseReferralCode(cookieCode: string | undefined, typedCode: string | undefined, cookieActive: boolean): { code?: string; source: 'cookie' | 'form' } {
+  const cookie = cookieCode?.trim();
+  const typed = typedCode?.trim();
+  if (cookie && cookieActive) return { code: cookie, source: 'cookie' };
+  if (typed) return { code: typed, source: 'form' };
+  return { source: 'form' };
 }
 
 export function referralCodeFromBytes(bytes: Buffer): string {
@@ -220,8 +232,7 @@ async function insertCode(userId: string, now = new Date()): Promise<string> {
         .run();
       return code;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!/unique|constraint/i.test(msg)) throw err;
+      if (!isUniqueViolation(err)) throw err;
     }
   }
   throw new Error('referral_code_collision');
@@ -278,11 +289,23 @@ export async function recordClick(code: string, now = new Date()): Promise<boole
   const row = await codeRow(code);
   if (!row || row.disabledAt) return false;
   const day = now.toISOString().slice(0, 10);
-  await client.execute({
-    sql: `INSERT INTO referral_daily_stats (code, day, clicks) VALUES (?, ?, 1)
-          ON CONFLICT(code, day) DO UPDATE SET clicks = clicks + 1`,
+  const updated = await client.execute({
+    sql: `UPDATE referral_daily_stats SET clicks = clicks + 1 WHERE code = ? AND day = ?`,
     args: [row.code, day],
   });
+  if (Number(updated.rowsAffected ?? 0) > 0) return true;
+  try {
+    await client.execute({
+      sql: `INSERT INTO referral_daily_stats (code, day, clicks) VALUES (?, ?, 1)`,
+      args: [row.code, day],
+    });
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    await client.execute({
+      sql: `UPDATE referral_daily_stats SET clicks = clicks + 1 WHERE code = ? AND day = ?`,
+      args: [row.code, day],
+    });
+  }
   return true;
 }
 
@@ -383,8 +406,7 @@ export async function rememberStripeCustomer(userId: string, customer: string | 
       .values({ userId, stripeCustomerId, createdAt: new Date() })
       .run();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!/unique|constraint/i.test(msg)) throw err;
+    if (!isUniqueViolation(err)) throw err;
   }
 }
 
@@ -432,9 +454,9 @@ export async function accrueCommission(input: {
   stripePaymentIntentId?: string | null;
   cardFingerprint?: string | null;
   now?: Date;
-}): Promise<{ status: 'created' | 'duplicate' | 'skipped'; id?: string; commissionStatus?: string }> {
-  if (!referralsEnabled()) return { status: 'skipped' };
-  if (!isPlanId(input.plan)) return { status: 'skipped' };
+}): Promise<{ status: 'created' | 'duplicate' | 'skipped'; id?: string; commissionStatus?: string; reason?: string }> {
+  if (!referralsEnabled()) return { status: 'skipped', reason: 'disabled' };
+  if (!isPlanId(input.plan)) return { status: 'skipped', reason: 'not_plan' };
   const dup = await db
     .select()
     .from(referralCommissions)
@@ -447,8 +469,8 @@ export async function accrueCommission(input: {
     .from(referralAttributions)
     .where(eq(referralAttributions.referredUserId, input.referredUserId))
     .get();
-  if (!attribution || attribution.status === 'void') return { status: 'skipped' };
-  if (attribution.referrerUserId === input.referredUserId) return { status: 'skipped' };
+  if (!attribution || attribution.status === 'void') return { status: 'skipped', reason: 'no_attribution' };
+  if (attribution.referrerUserId === input.referredUserId) return { status: 'skipped', reason: 'self' };
 
   if (input.cardFingerprint) {
     await rememberCardFingerprint(input.referredUserId, input.cardFingerprint);
@@ -466,7 +488,7 @@ export async function accrueCommission(input: {
     status = 'held';
     heldFrom = 'pending';
   }
-  if (amount <= 0 && status !== 'void') return { status: 'skipped' };
+  if (amount <= 0 && status !== 'void') return { status: 'skipped', reason: 'zero' };
 
   const rowId = id('rcom_');
   await db
@@ -494,6 +516,20 @@ export async function accrueCommission(input: {
     })
     .run();
   return { status: 'created', id: rowId, commissionStatus: status };
+}
+
+export async function noteMissingCommission(sourceRef: string, referredUserId: string, reason: string): Promise<void> {
+  try {
+    await db.insert(referralAlerts).values({
+      id: id('ral_'),
+      kind: 'missing_commission',
+      sourceRef,
+      detail: `${referredUserId}:${reason}`.slice(0, 200),
+      createdAt: new Date(),
+    }).run();
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+  }
 }
 
 async function findCommission(ids: {
@@ -600,8 +636,7 @@ export async function applyReversal(input: {
       })
       .run();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (/unique|constraint/i.test(msg)) return { applied: false, reason: 'duplicate' };
+    if (isUniqueViolation(err)) return { applied: false, reason: 'duplicate' };
     throw err;
   }
 
@@ -854,6 +889,12 @@ export async function requestPayout(input: {
 
   const plan = await activePlan(input.userId);
   let rail = input.rail ?? (input.method === 'cash' ? '' : 'stripe_balance');
+  const stripeRail = (input.method === 'credit' && rail === 'stripe_balance') || (input.method === 'cash' && rail === 'stripe_connect');
+  const injected =
+    (input.method === 'credit' && Boolean(input.applyCredit)) || (input.method === 'cash' && Boolean(input.applyTransfer));
+  if (stripeRail && !injected && !stripeLiveWritesAllowed(process.env.STRIPE_SECRET_KEY ?? '')) {
+    throw new ReferralError('stripe_live_blocked', 503);
+  }
   if (input.method === 'credit' && plan?.plan === 'founder') throw new ReferralError('founder_cash_only');
   if (input.method === 'credit' && rail === 'days') {
     if (!plan || !isPlanId(plan.plan) || PLANS[plan.plan].billing !== 'month') throw new ReferralError('no_plan_to_extend');
@@ -894,6 +935,16 @@ export async function requestPayout(input: {
       .where(and(eq(referralPayouts.referrerUserId, input.userId), eq(referralPayouts.idempotencyKey, input.idempotencyKey)))
       .get();
     if (again) return;
+    const ledger = await tx.select().from(referralLedger).where(eq(referralLedger.referrerUserId, input.userId)).all();
+    const accrualIds = new Set(ledger.filter((row) => row.kind === 'accrual' && row.commissionId).map((row) => row.commissionId));
+    let available = 0;
+    for (const row of ledger) {
+      if (row.kind === 'reversal' && row.commissionId && !accrualIds.has(row.commissionId)) continue;
+      if (row.kind === 'accrual' || row.kind === 'reversal' || row.kind === 'payout' || row.kind === 'payout_failed' || row.kind === 'adjustment') {
+        available += row.amountCents;
+      }
+    }
+    if (available < amount) throw new ReferralError('insufficient_balance');
     await tx
       .insert(referralPayouts)
       .values({
@@ -1176,8 +1227,7 @@ export async function failPayout(payoutId: string, actorEmail: string, reason: s
       })
       .run();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!/unique|constraint/i.test(msg)) throw err;
+    if (!isUniqueViolation(err)) throw err;
   }
   await recordAudit({
     actorEmail,
