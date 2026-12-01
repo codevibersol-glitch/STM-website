@@ -3264,6 +3264,19 @@ html[data-motion="reduce"] .embers {
   margin: 1.5rem 0 0;
 }
 
+#refer-home .referral-steps {
+  max-width: 60rem;
+  margin: 0 auto 2.75rem;
+}
+#refer-home .refer-home-earn {
+  margin: 0 0 0.25rem;
+  text-align: center;
+  font-size: clamp(1.35rem, 1.1rem + 0.8vw, 1.7rem);
+}
+#refer-home .plan-note {
+  margin-bottom: 0;
+}
+
 .referral-steps {
   display: grid;
   gap: 1rem;

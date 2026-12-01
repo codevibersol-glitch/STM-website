@@ -22,6 +22,15 @@ export const REFERRAL_PAGE = {
   promoTitle: `Refer a friend, earn ${program.ratePercent}% every month`,
   promoText: 'Share your link. You earn a share of every FLEX and GO payment while they stay subscribed, and once if they buy Founder.',
   promoCta: 'See how it works',
+  homeTitle: `Earn ${program.ratePercent}% every month they stay`,
+  homeLead: 'Share your link with someone new. When they keep a paid plan, you earn a share of what they actually pay.',
+  homeCta: 'See how referrals work',
+  homePayout: `Credit from ${creditMin} or cash from ${cashMin}`,
+  homeSteps: [
+    { icon: 'plane' as IconName, title: 'Share your link', text: 'Every account has one link. Send it to someone who does not have STM yet.' },
+    { icon: 'key' as IconName, title: 'Friend subscribes', text: 'They create a new account and pay for FLEX, GO, or Founder.' },
+    { icon: 'bag' as IconName, title: 'You earn', text: `You earn ${program.ratePercent}% of each payment for as long as they stay subscribed.` },
+  ],
   stepsTitle: 'How it works',
   steps: [
     { icon: 'key' as IconName, title: 'Get your link', text: 'Create an account. Every account gets one code and one link.' },
