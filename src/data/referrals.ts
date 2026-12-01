@@ -58,7 +58,7 @@ export const REFERRAL_PAGE = {
   creditTitle: 'Account credit',
   creditBody: `The minimum is ${creditMin} for credit. We add the amount to your Stripe customer balance in EUR. Stripe applies it to your next subscription invoice. It cannot pay for a Founder purchase, it is not cash, and it cannot be converted later. If you pay with crypto and have a monthly plan, you can turn credit into extra days on that plan instead.`,
   cashTitle: 'Cash',
-  cashBody: `The minimum is ${cashMin} for cash. You save a bank or Wise account, a PayPal email, or a crypto address. The request sits in a queue. The first cash payout is checked by hand. Later ones are paid the same way, usually within ${program.payoutDays} days. You can have one open cash request at a time.`,
+  cashBody: `The minimum is ${cashMin} for cash. Cash is sent in EUR through Stripe to a connected account after you finish setup. It waits out the hold. Risk rules can pause a payout and retry it on their own. You can have one open cash request at a time.`,
   rulesTitle: 'Rules and fair play',
   rules: [
     'You cannot refer yourself, another account you control, or a card that already paid on your account.',
@@ -99,7 +99,7 @@ export const REFERRAL_PAGE = {
     },
     {
       q: 'How do I get paid?',
-      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Cash is paid by hand.`,
+      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Stripe sends the cash when live payouts are switched on.`,
     },
     {
       q: 'Do I owe tax?',
