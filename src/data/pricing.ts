@@ -41,6 +41,9 @@ export interface Pricing {
     flexEarnEur: number;
     goEarnEur: number;
     founderEarnEur: number;
+    /** Worked example on the referrals page. 5 × the GO earning. */
+    exampleReferrals: number;
+    exampleGoMonthlyEur: number;
   };
 }
 
@@ -111,6 +114,8 @@ export const PRICING: Pricing = {
     flexEarnEur: 6.65,
     goEarnEur: 15.75,
     founderEarnEur: 87.5,
+    exampleReferrals: 5,
+    exampleGoMonthlyEur: 78.75,
   },
 };
 

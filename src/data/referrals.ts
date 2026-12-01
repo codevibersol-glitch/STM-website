@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icon';
 import { PRICING, formatPrice, plan } from './pricing.ts';
 import { RISK_ANSWER, TELEGRAM_HANDLE } from './site.ts';
 
@@ -16,14 +17,24 @@ export const REFERRAL_PAGE = {
   title: `Refer a friend, earn ${program.ratePercent}% every month they stay.`,
   lead: 'Share your link. When a new account signs up through it and pays for FLEX, GO or Founder, you earn a share of what they actually pay. The share continues for as long as they keep paying.',
   ctaSignedOut: 'Create an account',
-  ctaSignedIn: 'Get my link',
+  ctaSignedIn: 'Copy your link',
+  navLabel: `Earn ${program.ratePercent}%`,
+  promoTitle: `Refer a friend, earn ${program.ratePercent}% every month`,
+  promoText: 'Share your link. You earn a share of every FLEX and GO payment while they stay subscribed, and once if they buy Founder.',
+  promoCta: 'See how it works',
   stepsTitle: 'How it works',
   steps: [
-    'Create an account. Every account gets one code and one link.',
-    'Share the link, or give someone the code to type when they create an account.',
-    'They sign up and subscribe. The attachment is locked then. It does not change later.',
-    `You earn ${program.ratePercent}% of every payment they make, each month, while they stay subscribed.`,
+    { icon: 'key' as IconName, title: 'Get your link', text: 'Create an account. Every account gets one code and one link.' },
+    { icon: 'plane' as IconName, title: 'Share it', text: 'Send the link, or let them type the code when they create an account.' },
+    {
+      icon: 'bag' as IconName,
+      title: 'Earn while they stay',
+      text: `They subscribe. You earn ${program.ratePercent}% of every payment, each month, for as long as they keep paying.`,
+    },
   ],
+  exampleTitle: `${program.exampleReferrals} GO referrals`,
+  exampleEarn: formatPrice(program.exampleGoMonthlyEur),
+  exampleNote: 'a month, before any refund',
   earnTitle: 'What you earn',
   earnIntro: `The share is ${program.ratePercent}% of the cash collected for that payment, excluding tax. A discount lowers the amount. A refund lowers it too. Fees are not taken off the top.`,
   earnRows: [
@@ -46,7 +57,7 @@ export const REFERRAL_PAGE = {
     'Refunds and lost card disputes reverse the matching earning, including after it was paid out. A negative balance is kept and taken from later earnings.',
     'No spam, no unsolicited messages, and no ads on the STM name.',
     RISK_ANSWER,
-    'Do not tell anyone that STM is hidden from Blizzard, free of account risk, or endorsed. The same risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
+    'Do not claim the tool is hidden, free of account risk, or endorsed. The risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
   ],
   cookieTitle: 'The referral cookie',
   cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. You can skip the cookie and type the code when you create an account. The cookie is not used to advertise to you.`,
@@ -91,6 +102,5 @@ export const REFERRAL_PAGE = {
     },
   ],
   support: `Questions go to ${TELEGRAM_HANDLE} on Telegram.`,
-  shareText:
-    'I use STM for the repetitive parts of WoW Forever. It is third-party software and is not approved by Blizzard. Automating gameplay may go against the game terms and could put an account at risk. Here is my link:',
+  shareText: `I use STM for the repetitive parts of WoW Forever. ${RISK_ANSWER} Here is my link:`,
 } as const;

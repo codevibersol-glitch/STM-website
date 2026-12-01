@@ -201,6 +201,7 @@ describe('honest claims', () => {
       formatPrice(PRICING.referral.founderEarnEur),
       formatPrice(PRICING.referral.creditMinEur),
       formatPrice(PRICING.referral.cashMinEur),
+      formatPrice(PRICING.referral.exampleGoMonthlyEur),
     ].filter((x): x is string => x !== null);
     for (const m of text.matchAll(/[$€£₪]\s?\d[\d,.]*/g)) {
       expect(published, `price ${m[0]} is not from pricing.ts`).toContain(m[0]);

@@ -3,6 +3,7 @@ import { REFERRAL_PAGE } from '../data/referrals';
 import { DEFAULT_SITE_URL } from '../data/site';
 import { api, type ReferralDashboard, type ReferralPayout, type ReferralRow } from '../lib/api';
 import { referralCodeFromLocation } from '../refCapture';
+import { Icon } from './Icon';
 
 function euros(cents: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(cents / 100);
@@ -89,159 +90,228 @@ export function Referrals() {
   };
 
   return (
-    <section id="referrals" className="section" aria-labelledby="referrals-title">
-      <div className="wrap">
-        <p className="eyebrow">{page.eyebrow}</p>
-        <h1 id="referrals-title" className="section-title">
-          {page.title}
-        </h1>
-        <p className="section-intro">{page.lead}</p>
-        <p>
-          <a className="btn btn-gold btn-lg" href={email ? '#your-link' : '/account'}>
-            {email ? page.ctaSignedIn : page.ctaSignedOut}
-          </a>
-        </p>
+    <div className="referral-page">
+      <section id="referrals" className="referral-hero" aria-labelledby="referrals-title">
+        <div className="wrap">
+          <p className="eyebrow">{page.eyebrow}</p>
+          <h1 id="referrals-title" className="section-title">
+            {page.title}
+          </h1>
+          <p className="section-intro">{page.lead}</p>
+          <p className="referral-hero-cta">
+            {ready && email && link ? (
+              <button type="button" className="btn btn-gold btn-lg" onClick={() => void copyLink()}>
+                {copied ? 'Copied' : page.ctaSignedIn}
+              </button>
+            ) : (
+              <a className="btn btn-gold btn-lg" href="/account">
+                {page.ctaSignedOut}
+              </a>
+            )}
+          </p>
+        </div>
+      </section>
 
-        <h2>{page.stepsTitle}</h2>
-        <ol className="referral-steps">
-          {page.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-
-        <h2>{page.earnTitle}</h2>
-        <p>{page.earnIntro}</p>
-        <table className="referral-table">
-          <caption className="sr-only">{page.earnTitle}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Plan</th>
-              <th scope="col">They pay</th>
-              <th scope="col">You earn</th>
-              <th scope="col">When</th>
-            </tr>
-          </thead>
-          <tbody>
-            {page.earnRows.map((row) => (
-              <tr key={row.plan}>
-                <th scope="row">{row.plan}</th>
-                <td>{row.price}</td>
-                <td>{row.earn}</td>
-                <td>{row.when}</td>
-              </tr>
+      <section className="section" aria-labelledby="referral-steps-title">
+        <div className="wrap">
+          <h2 id="referral-steps-title" className="section-title">
+            {page.stepsTitle}
+          </h2>
+          <ol className="referral-steps">
+            {page.steps.map((step) => (
+              <li key={step.title} className="plan">
+                <span className="referral-step-icon" aria-hidden="true">
+                  <Icon name={step.icon} />
+                </span>
+                <h3>{step.title}</h3>
+                <p className="plan-note">{step.text}</p>
+              </li>
             ))}
-          </tbody>
-        </table>
-
-        <h2>{page.paidTitle}</h2>
-        <p>{page.paidBody}</p>
-
-        <h2>{page.takeTitle}</h2>
-        <p>{page.takeIntro}</p>
-        <div className="referral-choice">
-          <article>
-            <h3>{page.creditTitle}</h3>
-            <p>{page.creditBody}</p>
-          </article>
-          <article>
-            <h3>{page.cashTitle}</h3>
-            <p>{page.cashBody}</p>
-          </article>
+          </ol>
         </div>
+      </section>
 
-        <h2>{page.rulesTitle}</h2>
-        <ul>
-          {page.rules.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-        </ul>
+      <section className="section" aria-labelledby="referral-earn-title">
+        <div className="wrap">
+          <h2 id="referral-earn-title" className="section-title">
+            {page.earnTitle}
+          </h2>
+          <p className="section-intro">{page.earnIntro}</p>
+          <ul className="plans referral-earn">
+            {page.earnRows.map((row) => (
+              <li key={row.plan} className={row.plan === 'GO' ? 'plan plan-highlight' : 'plan'}>
+                <h3>{row.plan}</h3>
+                <p className="plan-when">They pay {row.price}</p>
+                <p className="plan-price">
+                  {row.earn}
+                  <span className="plan-billing">{row.when}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="referral-example">
+            <strong>
+              {page.exampleTitle} = {page.exampleEarn}
+            </strong>{' '}
+            {page.exampleNote}
+          </p>
+          <p>{page.paidBody}</p>
+        </div>
+      </section>
 
-        <h2>{page.cookieTitle}</h2>
-        <p>{page.cookieBody}</p>
+      <section className="section" aria-labelledby="referral-payout-title">
+        <div className="wrap">
+          <h2 id="referral-payout-title" className="section-title">
+            {page.takeTitle}
+          </h2>
+          <p className="section-intro">{page.takeIntro}</p>
+          <div className="referral-pay">
+            <article className="plan">
+              <h3>{page.creditTitle}</h3>
+              <p className="plan-note">{page.creditBody}</p>
+            </article>
+            <article className="plan plan-highlight">
+              <h3>{page.cashTitle}</h3>
+              <p className="plan-note">{page.cashBody}</p>
+            </article>
+          </div>
+        </div>
+      </section>
 
-        <h2 id="referral-terms">{page.termsTitle}</h2>
-        <ul>
-          {page.terms.map((term) => (
-            <li key={term}>{term}</li>
-          ))}
-        </ul>
-
-        <h2>{page.faqTitle}</h2>
-        <div className="faq-list">
-          {page.faq.map((item) => (
-            <details key={item.q} className="faq-item">
-              <summary>{item.q}</summary>
-              <p className="faq-answer">{item.a}</p>
+      <section className="section" aria-labelledby="referral-rules-title">
+        <div className="wrap">
+          <h2 id="referral-rules-title" className="section-title">
+            {page.rulesTitle}
+          </h2>
+          <div className="faq">
+            <details>
+              <summary>
+                <span>{page.rulesTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <ul>
+                {page.rules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
             </details>
-          ))}
+            <details>
+              <summary>
+                <span>{page.cookieTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <p className="faq-answer">{page.cookieBody}</p>
+            </details>
+            <details id="referral-terms">
+              <summary>
+                <span>{page.termsTitle}</span>
+                <Icon name="chevron" className="icon faq-marker" />
+              </summary>
+              <ul>
+                {page.terms.map((term) => (
+                  <li key={term}>{term}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
         </div>
-        <p>{page.support}</p>
+      </section>
 
-        {ready && email && dash ? (
-          <div id="your-link" className="referral-dash">
-            <h2>Your link</h2>
-            <p>
-              Signed in as <strong>{email}</strong>. Code <code>{dash.code}</code>
+      <section className="section" aria-labelledby="referral-faq-title">
+        <div className="wrap">
+          <h2 id="referral-faq-title" className="section-title">
+            {page.faqTitle}
+          </h2>
+          <div className="faq">
+            {page.faq.map((item) => (
+              <details key={item.q}>
+                <summary>
+                  <span>{item.q}</span>
+                  <Icon name="chevron" className="icon faq-marker" />
+                </summary>
+                <p className="faq-answer">{item.a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="section-intro">{page.support}</p>
+        </div>
+      </section>
+
+      {ready && email && dash ? (
+        <section id="your-link" className="section referral-dash" aria-labelledby="your-link-title">
+          <div className="wrap">
+            <h2 id="your-link-title" className="section-title">
+              Your link
+            </h2>
+            <p className="section-intro">
+              Signed in as <strong>{email}</strong>
             </p>
-            <p>
-              <a href={link}>{link}</a>
-            </p>
-            <p className="plan-note">{page.shareText}</p>
-            <button type="button" className="btn btn-gold" onClick={() => void copyLink()}>
-              {copied ? 'Copied' : 'Copy link and share text'}
-            </button>
-            <h2>Your numbers</h2>
-            <ul className="referral-numbers">
-              <li>Clicks in the last month: {dash.clicks30d}</li>
-              <li>Sign-ups: {dash.signups}</li>
-              <li>Paying: {dash.paying}</li>
-              <li>Active subscriptions: {dash.activeSubscriptions}</li>
-              <li>Pending: {euros(dash.pendingCents)}</li>
-              <li>Available: {euros(dash.availableCents)}</li>
-              <li>Paid out: {euros(dash.paidCents)}</li>
-              <li>Lifetime earned: {euros(dash.lifetimeCents)}</li>
+            <article className="plan plan-highlight referral-link-card">
+              <p className="plan-when">Your code</p>
+              <p className="plan-price">{dash.code}</p>
+              <p>
+                <a href={link}>{link}</a>
+              </p>
+              <p className="plan-note">{page.shareText}</p>
+              <button type="button" className="btn btn-gold" onClick={() => void copyLink()}>
+                {copied ? 'Copied' : page.ctaSignedIn}
+              </button>
+            </article>
+            <ul className="referral-stats">
+              <li className="plan"><span>Clicks</span><strong>{dash.clicks30d}</strong></li>
+              <li className="plan"><span>Sign-ups</span><strong>{dash.signups}</strong></li>
+              <li className="plan"><span>Paying</span><strong>{dash.paying}</strong></li>
+              <li className="plan"><span>Pending</span><strong>{euros(dash.pendingCents)}</strong></li>
+              <li className="plan"><span>Available</span><strong>{euros(dash.availableCents)}</strong></li>
+              <li className="plan"><span>Paid out</span><strong>{euros(dash.paidCents)}</strong></li>
             </ul>
             {dash.nextReleaseAt ? <p>Next release {new Date(dash.nextReleaseAt).toLocaleDateString()}</p> : null}
-            <h2>People you referred</h2>
+
+            <h2 className="section-title">People you referred</h2>
             {rows.length === 0 ? (
               <p>No sign-ups yet.</p>
             ) : (
-              <table className="referral-table">
-                <caption className="sr-only">People you referred</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Account</th>
-                    <th scope="col">Signed up</th>
-                    <th scope="col">Plan</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Earned</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={`${row.emailMask}-${row.signedUpAt}`}>
-                      <td>{row.emailMask}</td>
-                      <td>{new Date(row.signedUpAt).toLocaleDateString()}</td>
-                      <td>{row.plan ?? '—'}</td>
-                      <td>{row.status}</td>
-                      <td>{euros(row.earnedCents)}</td>
+              <div className="referral-table-wrap">
+                <table className="referral-table">
+                  <caption className="sr-only">People you referred</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Account</th>
+                      <th scope="col">Signed up</th>
+                      <th scope="col">Plan</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Earned</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={`${row.emailMask}-${row.signedUpAt}`}>
+                        <td>{row.emailMask}</td>
+                        <td>{new Date(row.signedUpAt).toLocaleDateString()}</td>
+                        <td>{row.plan ?? '—'}</td>
+                        <td>{row.status}</td>
+                        <td>{euros(row.earnedCents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-            <h2>Withdraw</h2>
-            <p>Pick one. Neither is selected for you.</p>
-            <div className="referral-choice">
-              <button type="button" className={method === 'credit' ? 'btn btn-gold' : 'btn btn-ghost'} onClick={() => setMethod('credit')}>
-                Account credit
+
+            <h2 className="section-title">Withdraw</h2>
+            <p className="section-intro">Pick one. Neither is selected for you.</p>
+            <div className="referral-pay">
+              <button type="button" className={method === 'credit' ? 'plan plan-highlight' : 'plan'} onClick={() => setMethod('credit')}>
+                <h3>{page.creditTitle}</h3>
+                <p className="plan-note">From the credit minimum. Applied to a later invoice, or as extra days.</p>
               </button>
-              <button type="button" className={method === 'cash' ? 'btn btn-gold' : 'btn btn-ghost'} onClick={() => { setMethod('cash'); setRail('paypal'); }}>
-                Cash
+              <button type="button" className={method === 'cash' ? 'plan plan-highlight' : 'plan'} onClick={() => { setMethod('cash'); setRail('paypal'); }}>
+                <h3>{page.cashTitle}</h3>
+                <p className="plan-note">From the cash minimum. Paid by hand to bank, PayPal, or crypto.</p>
               </button>
             </div>
             {method ? (
-              <div className="account-form">
+              <div className="account-form referral-withdraw">
                 <label>
                   Amount in EUR
                   <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -277,11 +347,8 @@ export function Referrals() {
                 {error ? <p className="form-error">{error}</p> : null}
               </div>
             ) : null}
-            <h2>Payout history</h2>
-            {payouts.length === 0 ? (
-              <p>No withdrawals yet.</p>
-            ) : (
-              <ul>
+            {payouts.length > 0 ? (
+              <ul className="referral-history">
                 {payouts.map((row) => (
                   <li key={row.id}>
                     {euros(row.amountCents)} · {row.method} · {row.status}
@@ -289,11 +356,13 @@ export function Referrals() {
                   </li>
                 ))}
               </ul>
+            ) : (
+              <p>No withdrawals yet.</p>
             )}
           </div>
-        ) : null}
-      </div>
-    </section>
+        </section>
+      ) : null}
+    </div>
   );
 }
 

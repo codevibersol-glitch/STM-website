@@ -36,6 +36,7 @@ Set these on the **production** Netlify context only after the snapshot. Do not 
 | Name | Value |
 |---|---|
 | `REFERRALS_ENABLED` | `false` for the first production deploy |
+| `VITE_REFERRALS_ENABLED` | `true` only on the production build that should show the header link, home banner, and pricing banner. The static site cannot read the API flag. Leave it unset until go-live. |
 | `REFERRAL_PAYOUT_KEY` | 32 bytes, base64 or 64 hex characters. Generate locally. Never commit it. |
 | `REFERRAL_IP_SALT` | a long random string. Falls back to `SESSION_SECRET` if empty. |
 | `REFERRALS_ALLOW_LIVE_STRIPE` | `false` until you want credit payouts to call the live key |

@@ -31,6 +31,8 @@ import { setsFor, type FighterClassId } from '../data/talents';
 import { DashboardDemo } from '../demos/DashboardDemo';
 import { CopyTemplate } from './CopyTemplate';
 import { Icon } from './Icon';
+import { ReferralPromo } from './ReferralPromo';
+import { REFERRALS_PUBLIC } from '../lib/referralsFlag';
 import { MapHero } from './MapHero';
 import { TiltCard, useCountUp } from './Motion';
 import { TelegramLink } from './TelegramLink';
@@ -431,6 +433,7 @@ export function TimeBack() {
 
 export function Pricing() {
   return (
+    <>
     <section id="pricing" className="section" aria-labelledby="pricing-title">
       <div className="wrap">
         <SectionHead as="h1" id="pricing-title" eyebrow={PRICING_COPY.eyebrow} title={PRICING_COPY.title} intro={PRICING_COPY.intro} />
@@ -492,6 +495,14 @@ export function Pricing() {
         </div>
       </div>
     </section>
+    {REFERRALS_PUBLIC ? (
+      <section className="section section-tight" aria-label="Referral program">
+        <div className="wrap">
+          <ReferralPromo />
+        </div>
+      </section>
+    ) : null}
+    </>
   );
 }
 
@@ -788,9 +799,11 @@ export function Footer({ nav = NAV }: { nav?: readonly NavItem[] }) {
                 <a href={item.href}>{item.label}</a>
               </li>
             ))}
-            <li>
-              <a href="/referrals">Referrals</a>
-            </li>
+            {REFERRALS_PUBLIC ? (
+              <li>
+                <a href="/referrals">Referrals</a>
+              </li>
+            ) : null}
           </ul>
         </nav>
         <div className="legal">

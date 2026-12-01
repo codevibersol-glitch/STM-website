@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type CryptoAsset, type CryptoCheckout, type Entitlement, type PlanId, type ReferralDashboard } from '../lib/api';
 import { referralPrefill } from './Referrals';
+import { ReferralPromo } from './ReferralPromo';
+import { REFERRALS_PUBLIC } from '../lib/referralsFlag';
 import { PRICING, billingWords, formatPrice } from '../data/pricing';
 import { TELEGRAM_HANDLE, TELEGRAM_URL } from '../data/site';
 
@@ -57,10 +59,12 @@ export function Account() {
       setReferral(null);
       return me;
     }
-    try {
-      setReferral(await api.referralMe());
-    } catch {
-      setReferral(null);
+    if (REFERRALS_PUBLIC) {
+      try {
+        setReferral(await api.referralMe());
+      } catch {
+        setReferral(null);
+      }
     }
     try {
       const pending = await api.cryptoPending();
@@ -173,6 +177,7 @@ export function Account() {
     return (
       <section id="account" className="section" aria-labelledby="account-title">
         <div className="wrap">
+          <ReferralPromo />
           <p className="eyebrow">Account</p>
           <h1 id="account-title" className="section-title">Account and STM key</h1>
           <p className="section-intro">Loading account…</p>
@@ -185,6 +190,7 @@ export function Account() {
     return (
       <section id="account" className="section" aria-labelledby="account-title">
         <div className="wrap narrow">
+          <ReferralPromo />
           <p className="eyebrow">Account</p>
           <h1 id="account-title" className="section-title">
             {mode === 'register' ? 'Create your STM account' : 'Sign in'}
@@ -263,18 +269,22 @@ export function Account() {
           </button>
         </p>
 
-        {referral?.code ? (
-          <div className="plan account-card">
-            <h2>Referrals</h2>
-            <p>
-              Your code is <code>{referral.code}</code>. Available {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.availableCents / 100)}. Pending {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.pendingCents / 100)}.
+        {REFERRALS_PUBLIC && referral?.code ? (
+          <article className="plan plan-highlight account-referral">
+            <p className="plan-ribbon">Referrals</p>
+            <h2>Your code</h2>
+            <p className="plan-price">{referral.code}</p>
+            <p className="plan-note">
+              Available {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.availableCents / 100)}
+              {' · '}
+              Pending {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' }).format(referral.pendingCents / 100)}
             </p>
-            <p>
-              <a className="btn btn-gold" href="/referrals">
-                Open the referral dashboard
-              </a>
-            </p>
-          </div>
+            <a className="btn btn-gold" href="/referrals">
+              Open the referral dashboard
+            </a>
+          </article>
+        ) : REFERRALS_PUBLIC ? (
+          <ReferralPromo />
         ) : null}
 
         {entitlement?.active ? (
