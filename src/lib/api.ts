@@ -15,7 +15,7 @@ export type Entitlement = {
 };
 
 export type MeResponse = {
-  user: { id: string; email: string; admin?: boolean } | null;
+  user: { id: string; email: string; admin?: boolean; superRoot?: boolean } | null;
   entitlement: Entitlement | null;
 };
 
@@ -99,6 +99,11 @@ export const api = {
     req<{ ok: boolean; mask: string | null }>('/referrals/payout-profile', { method: 'PUT', body: JSON.stringify(body) }),
   referralPayout: (body: { method: 'credit' | 'cash'; rail?: string; amountCents: number; idempotencyKey: string }) =>
     req<{ id: string; status: string; duplicate: boolean }>('/referrals/payouts', { method: 'POST', body: JSON.stringify(body) }),
+  superOverview: () => req<SuperOverview>('/super'),
+  superCustomer: (accountId: string) => req<SuperCustomer>(`/super/customers/${accountId}`),
+  superPost: (path: string, body: Record<string, unknown>) =>
+    req<Record<string, unknown>>(`/super${path}`, { method: 'POST', body: JSON.stringify({ confirm: true, ...body }) }),
+  publicOps: () => req<{ banner: string | null; announcements: string[] }>('/ops/public'),
 };
 
 export type ReferralDashboard = {
@@ -124,6 +129,132 @@ export type ReferralRow = {
   plan: string | null;
   status: string;
   earnedCents: number;
+};
+
+export type SuperCustomerRow = {
+  accountId: string;
+  account: string;
+  licenseId: string | null;
+  license: string | null;
+  licenseStatus: string;
+  plan: string | null;
+  subscriptionStatus: string;
+  expiresAt: string | null;
+  devices: number;
+  appVersion: string | null;
+  lastSeenAt: string | null;
+  online: boolean;
+  signedUpAt: string;
+};
+
+export type SuperOverview = {
+  attention: {
+    payoutsAwaitingApproval: number;
+    commissionsReleasedToday: number;
+    reversalsToday: number;
+    payouts: SuperPayout[];
+    released: Array<{ id: string; account: string; amountCents: number; at: string }>;
+    reversals: Array<{ id: string; account: string; amountCents: number | null; at: string }>;
+  };
+  referrals: {
+    codes: number;
+    attributions: number;
+    referrers: Array<{
+      accountId: string;
+      account: string;
+      code: string;
+      disabled: boolean;
+      attributions: number;
+      pendingCents: number;
+      heldCents: number;
+      availableCents: number;
+      paidCents: number;
+    }>;
+  };
+  payouts: SuperPayout[];
+  customers: SuperCustomerRow[];
+  players: {
+    activeNow: number;
+    sessionsToday: number;
+    levelsGained: number;
+    topErrors: Array<{ error: string; count: number }>;
+    online: Array<{
+      accountId: string;
+      account: string;
+      character: string | null;
+      className: string | null;
+      level: number | null;
+      zone: string | null;
+      quest: string | null;
+      xpPerHour: number | null;
+      appVersion: string | null;
+      sessionMinutes: number | null;
+      gameRunning: boolean;
+      lastError: string | null;
+    }>;
+  };
+  ops: {
+    accounts: number;
+    licenses: number;
+    subscriptions: number;
+    recentPayments: Array<{ plan: string; amountCents: number; currency: string; provider: string; at: string }>;
+    recentSignups: Array<{ accountId: string; account: string; at: string }>;
+    stripeLastEventAt: string | null;
+    banner: string | null;
+    announcements: Array<{ id: string; body: string; active: boolean }>;
+    hostReferralsEnabled: boolean;
+    referralsHeldOff: boolean;
+    liveStripeCredit: boolean;
+  };
+  audit: Array<{ at: string; actor: string; action: string; entityType: string; entityId: string | null }>;
+};
+
+export type SuperPayout = {
+  id: string;
+  accountId: string;
+  account: string;
+  method: string;
+  rail: string;
+  amountCents: number;
+  status: string;
+  firstCash: boolean;
+  requestedAt: string;
+  externalRef: string | null;
+  failureReason: string | null;
+};
+
+export type SuperCustomer = {
+  accountId: string;
+  emailMasked: string;
+  licenses: Array<{ id: string; license: string | null; status: string; plan: string; devices: number; lastSeenAt: string | null }>;
+  subscriptions: Array<{ id: string; plan: string; status: string; provider: string; expiresAt: string | null }>;
+  presence: Array<{
+    character: string | null;
+    className: string | null;
+    level: number | null;
+    zone: string | null;
+    quest: string | null;
+    xpPerHour: number | null;
+    appVersion: string | null;
+    lastError: string | null;
+    sessionMinutes: number | null;
+    gameRunning: boolean;
+    lastSeenAt: string;
+    online: boolean;
+  }>;
+  history: Array<{
+    at: string;
+    character: string | null;
+    className: string | null;
+    level: number | null;
+    zone: string | null;
+    quest: string | null;
+    xpPerHour: number | null;
+    appVersion: string | null;
+    lastError: string | null;
+    sessionMinutes: number | null;
+    gameRunning: boolean;
+  }>;
 };
 
 export type ReferralPayout = {

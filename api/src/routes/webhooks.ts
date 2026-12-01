@@ -18,6 +18,7 @@ import {
   resolveDispute,
   safeReferral,
 } from '../lib/referrals.ts';
+import { recordStripeReceipt } from '../lib/stripeHealth.ts';
 
 export const webhookRoutes = new Hono();
 
@@ -42,6 +43,8 @@ webhookRoutes.post('/stripe', async (c) => {
   } catch {
     return c.json({ error: 'bad_signature' }, 400);
   }
+
+  await recordStripeReceipt(event.id, event.type);
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;

@@ -10,6 +10,8 @@ import { checkoutRoutes } from './routes/checkout.ts';
 import { licenseRoutes } from './routes/license.ts';
 import { referralRoutes } from './routes/referrals.ts';
 import { recordClick, referralsEnabled } from './lib/referrals.ts';
+import { refreshOpsCache } from './lib/superOps.ts';
+import { attentionRoute, superRoutes } from './routes/super.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 
 let migratePromise: Promise<void> | null = null;
@@ -28,6 +30,7 @@ app.use('*', async (c, next) => {
   }
   try {
     await ensureMigrated();
+    await refreshOpsCache();
   } catch (err) {
     const message = publicErrorMessage(err);
     console.error(`stm-api migrate failed: ${message}`);
@@ -68,7 +71,13 @@ app.route('/auth', authRoutes);
 app.route('/checkout', checkoutRoutes);
 app.route('/v1/license', licenseRoutes);
 app.route('/webhooks', webhookRoutes);
+app.route('/admin/attention', attentionRoute);
 app.route('/admin', adminRoutes);
+app.route('/super', superRoutes);
+app.get('/ops/public', async (c) => {
+  const { publicOps } = await import('./lib/superOps.ts');
+  return c.json(await publicOps());
+});
 app.route('/referrals', referralRoutes);
 
 app.get('/r/:code', async (c) => {
