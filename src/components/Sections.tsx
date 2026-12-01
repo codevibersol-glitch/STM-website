@@ -824,7 +824,7 @@ export function Footer({ nav = NAV }: { nav?: readonly NavItem[] }) {
 export function FloatingTelegram() {
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
-    const blockers = ['#pricing', '#feedback', '#updates', '.site-footer']
+    const blockers = ['#pricing', '#feedback', '#updates', '#refer-home', '.site-footer']
       .map((s) => document.querySelector(s))
       .filter((el): el is Element => el !== null);
     let frame = 0;

@@ -138,10 +138,32 @@ const connectSrc = [
   'http://127.0.0.1:8787',
   ...(apiOrigin && !apiOrigin.includes('localhost') && !apiOrigin.includes('127.0.0.1') ? [apiOrigin] : []),
 ].join(' ');
-const scriptHash = createHash('sha256').update(ssr.PREFS_SCRIPT).digest('base64');
+// Every inline script is subject to script-src, including application/ld+json.
+// Hash the scripts that were actually written, not only the settings snippet.
+const htmlFiles = [join(dist, 'index.html'), join(dist, '404.html')];
+for (const meta of ssr.ROUTE_META) {
+  if (meta.path === '/') continue;
+  htmlFiles.push(join(dist, `${meta.path.slice(1)}.html`));
+}
+const scriptHashes = new Set();
+for (const file of htmlFiles) {
+  const html = await readFile(file, 'utf8');
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\bsrc\s*=/i.test(match[1] ?? '')) continue;
+    const body = match[2] ?? '';
+    if (!body) continue;
+    scriptHashes.add(createHash('sha256').update(body).digest('base64'));
+  }
+}
+if (!scriptHashes.size) throw new Error('No inline scripts were hashed for the Content-Security-Policy.');
+const scriptSrc = [
+  "'self'",
+  ...[...scriptHashes].map((hash) => `'sha256-${hash}'`),
+  'https://static.cloudflareinsights.com',
+].join(' ');
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'sha256-${scriptHash}' https://static.cloudflareinsights.com`,
+  `script-src ${scriptSrc}`,
   "style-src 'self' 'unsafe-inline'",
   "style-src-attr 'unsafe-inline'",
   "img-src 'self' blob:",
