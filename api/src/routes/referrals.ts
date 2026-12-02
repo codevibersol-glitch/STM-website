@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import Stripe from 'stripe';
 import { z } from 'zod';
 import { readSessionId, requireUser, userFromSession } from '../lib/auth.ts';
-import { env } from '../lib/env.ts';
+import { env, publicErrorMessage } from '../lib/env.ts';
 import {
   COOKIE_SECONDS,
   REF_COOKIE,
@@ -119,49 +119,55 @@ referralRoutes.post('/connect', requireUser, async (c) => {
   if (!referralsEnabled()) return disabled(c);
   if (!stripeLiveWritesAllowed(env.stripeSecret)) return c.json({ error: 'stripe_live_blocked' }, 503);
   const user = c.get('user');
-  const stripe = new Stripe(env.stripeSecret);
-  const existing = await db.select().from(referralPayoutProfiles).where(eq(referralPayoutProfiles.userId, user.id)).get();
-  let accountId = existing?.stripeConnectAccountId ?? null;
-  if (!accountId) {
-    const account = await stripe.accounts.create(
-      {
-        type: 'express',
-        country: (process.env.REFERRAL_CONNECT_COUNTRY ?? 'ES').slice(0, 2),
-        email: user.email,
-        capabilities: { transfers: { requested: true } },
-        metadata: { userId: user.id },
-        business_type: 'individual',
-      },
-      { idempotencyKey: stripeIdempotencyKey('connect', user.id) },
-    );
-    accountId = account.id;
-    const now = new Date();
-    if (existing) {
-      await db
-        .update(referralPayoutProfiles)
-        .set({ stripeConnectAccountId: accountId, cashRail: 'stripe_connect', updatedAt: now })
-        .where(eq(referralPayoutProfiles.userId, user.id))
-        .run();
-    } else {
-      await db.insert(referralPayoutProfiles).values({
-        userId: user.id,
-        preferredMethod: 'cash',
-        cashRail: 'stripe_connect',
-        cashDetailsEnc: null,
-        cashDetailsMask: null,
-        stripeConnectAccountId: accountId,
-        payoutsEnabled: 0,
-        updatedAt: now,
-      }).run();
+  try {
+    const stripe = new Stripe(env.stripeSecret);
+    const existing = await db.select().from(referralPayoutProfiles).where(eq(referralPayoutProfiles.userId, user.id)).get();
+    let accountId = existing?.stripeConnectAccountId ?? null;
+    if (!accountId) {
+      const account = await stripe.accounts.create(
+        {
+          type: 'express',
+          country: (process.env.REFERRAL_CONNECT_COUNTRY ?? 'ES').slice(0, 2),
+          email: user.email,
+          capabilities: { transfers: { requested: true } },
+          metadata: { userId: user.id },
+          business_type: 'individual',
+        },
+        { idempotencyKey: stripeIdempotencyKey('connect', user.id) },
+      );
+      accountId = account.id;
+      const now = new Date();
+      if (existing) {
+        await db
+          .update(referralPayoutProfiles)
+          .set({ stripeConnectAccountId: accountId, cashRail: 'stripe_connect', updatedAt: now })
+          .where(eq(referralPayoutProfiles.userId, user.id))
+          .run();
+      } else {
+        await db.insert(referralPayoutProfiles).values({
+          userId: user.id,
+          preferredMethod: 'cash',
+          cashRail: 'stripe_connect',
+          cashDetailsEnc: null,
+          cashDetailsMask: null,
+          stripeConnectAccountId: accountId,
+          payoutsEnabled: 0,
+          updatedAt: now,
+        }).run();
+      }
     }
+    const link = await stripe.accountLinks.create({
+      account: accountId,
+      type: 'account_onboarding',
+      refresh_url: `${env.publicUrl}/referrals?connect=refresh`,
+      return_url: `${env.publicUrl}/referrals?connect=return`,
+    });
+    return c.json({ url: link.url });
+  } catch (err) {
+    if (err instanceof ReferralError) return c.json({ error: err.code }, err.status as 400);
+    console.error(`connect failed: ${publicErrorMessage(err)}`);
+    return c.json({ error: 'connect_failed' }, 502);
   }
-  const link = await stripe.accountLinks.create({
-    account: accountId,
-    type: 'account_onboarding',
-    refresh_url: `${env.publicUrl}/referrals?connect=refresh`,
-    return_url: `${env.publicUrl}/referrals?connect=return`,
-  });
-  return c.json({ url: link.url });
 });
 
 referralRoutes.post('/payouts', requireUser, async (c) => {

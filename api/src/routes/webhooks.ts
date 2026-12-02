@@ -255,6 +255,30 @@ webhookRoutes.post('/stripe', async (c) => {
   return c.json({ received: true });
 });
 
+async function invoicePaymentIds(
+  stripe: Stripe,
+  invoiceId: string,
+  chargeId: string | null,
+  paymentIntentId: string | null,
+): Promise<{ chargeId: string | null; paymentIntentId: string | null }> {
+  if (chargeId && paymentIntentId) return { chargeId, paymentIntentId };
+  try {
+    const payments = await stripe.invoicePayments.list({ invoice: invoiceId, limit: 5 });
+    for (const row of payments.data) {
+      const payment = row.payment;
+      chargeId = chargeId ?? (typeof payment?.charge === 'string' ? payment.charge : payment?.charge?.id ?? null);
+      paymentIntentId = paymentIntentId ?? (typeof payment?.payment_intent === 'string' ? payment.payment_intent : payment?.payment_intent?.id ?? null);
+    }
+    if (paymentIntentId && !chargeId) {
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+      chargeId = typeof intent.latest_charge === 'string' ? intent.latest_charge : intent.latest_charge?.id ?? null;
+    }
+  } catch {
+    return { chargeId, paymentIntentId };
+  }
+  return { chargeId, paymentIntentId };
+}
+
 async function cardFingerprint(stripe: Stripe, chargeId: string | null, paymentIntentId: string | null): Promise<string | null> {
   try {
     if (chargeId) {
@@ -295,7 +319,8 @@ async function accrueStripeInvoice(invoice: Stripe.Invoice, stripe: Stripe) {
     tax: read.tax,
     totalExcludingTax: read.totalExcludingTax,
   });
-  const fingerprint = await cardFingerprint(stripe, read.chargeId, read.paymentIntentId);
+  const payment = await invoicePaymentIds(stripe, invoice.id, read.chargeId, read.paymentIntentId);
+  const fingerprint = await cardFingerprint(stripe, payment.chargeId, payment.paymentIntentId);
   const accrued = await accrueCommission({
     referredUserId: userId,
     plan,
@@ -304,12 +329,22 @@ async function accrueStripeInvoice(invoice: Stripe.Invoice, stripe: Stripe) {
     baseCents: base,
     grossCents: read.amountPaid || base,
     stripeInvoiceId: invoice.id,
-    stripeChargeId: read.chargeId,
-    stripePaymentIntentId: read.paymentIntentId,
+    stripeChargeId: payment.chargeId,
+    stripePaymentIntentId: payment.paymentIntentId,
     cardFingerprint: fingerprint,
   });
   if (accrued.status === 'skipped' && accrued.reason !== 'no_attribution' && accrued.reason !== 'disabled') {
     await noteMissingCommission(sourceRef, userId, accrued.reason ?? 'skipped');
+  }
+  if (accrued.status === 'created' && payment.chargeId) {
+    try {
+      const disputes = await stripe.disputes.list({ charge: payment.chargeId, limit: 1 });
+      if (disputes.data.length) {
+        await holdCommissionForDispute({ chargeId: payment.chargeId, paymentIntentId: payment.paymentIntentId });
+      }
+    } catch {
+      // The dispute webhook still holds the commission if it arrives after accrual.
+    }
   }
 }
 
