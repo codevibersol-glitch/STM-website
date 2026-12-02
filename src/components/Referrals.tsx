@@ -15,7 +15,7 @@ function formatDay(iso: string): string {
 
 function payoutMessage(err: unknown): string {
   const code = err instanceof Error ? err.message : 'payout_failed';
-  if (code === 'stripe_live_blocked') return 'Stripe payouts are off right now. Nothing was saved. Try again after they are switched on, or choose extra days if that option is available.';
+  if (code === 'stripe_live_blocked') return 'Not live yet. Stripe payouts are off, and nothing was saved.';
   return code;
 }
 
