@@ -48,10 +48,8 @@ export function HomeReferral() {
           {page.earnRows.map((row) => (
             <li key={row.plan} className={row.plan === 'GO' ? 'plan plan-highlight' : 'plan'}>
               <h3>{row.plan}</h3>
-              <p className="plan-price">
-                {row.earn}
-                <span className="plan-billing">{row.plan === 'Founder' ? 'once' : 'a month'}</span>
-              </p>
+              <p className="plan-price">{row.earn}</p>
+              <p className="plan-billing">{row.plan === 'Founder' ? 'once' : 'a month'}</p>
               <p className="plan-note">{row.when}</p>
             </li>
           ))}
