@@ -58,7 +58,7 @@ export const REFERRAL_PAGE = {
   creditTitle: 'Account credit',
   creditBody: `The minimum is ${creditMin} for credit. We add the amount to your Stripe customer balance in EUR. Stripe applies it to your next subscription invoice. It cannot pay for a Founder purchase, it is not cash, and it cannot be converted later. If you pay with crypto and have a monthly plan, you can turn credit into extra days on that plan instead.`,
   cashTitle: 'Cash',
-  cashBody: `The minimum is ${cashMin} for cash. You save a bank or Wise account, a PayPal email, or a crypto address. The request sits in a queue. The first cash payout is checked by hand. Later ones are paid the same way, usually within ${program.payoutDays} days. You can have one open cash request at a time.`,
+  cashBody: `The minimum is ${cashMin} for cash. Cash is sent in EUR through Stripe to a connected account after you finish setup. It waits out the hold. Risk rules can pause a payout and retry it on their own. You can have one open cash request at a time.`,
   rulesTitle: 'Rules and fair play',
   rules: [
     'You cannot refer yourself, another account you control, or a card that already paid on your account.',
@@ -69,11 +69,11 @@ export const REFERRAL_PAGE = {
     'Do not claim the tool is hidden, free of account risk, or endorsed. The risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
   ],
   cookieTitle: 'The referral cookie',
-  cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. You can skip the cookie and type the code when you create an account. The cookie is not used to advertise to you.`,
+  cookieBody: `A referral link does not set a cookie by itself. If you choose to remember it, the site stores a first-party cookie named stm_ref for ${program.cookieDays} days. The cookie holds the code only. It is used to attach a new account to the person who shared the link. A saved code is used when that code is still active. A code typed at signup is used only when there is no saved code, or the saved code is no longer active. The cookie is not used to advertise to you.`,
   termsTitle: 'Program terms',
   terms: [
     `This program pays ${program.ratePercent}% of collected FLEX and GO payments for the life of that subscription, and ${program.ratePercent}% once on Founder. Only those three plans count.`,
-    'Attribution is last link wins until the new account is created, then it is locked. One referrer per account.',
+    'A saved referral code is used when that code is still active. A code typed at signup is used only when there is no saved code, or the saved code is no longer active. After the new account is created, the attachment is locked. One referrer per account.',
     `Earnings are held ${program.holdDays} days. Credit withdrawals start at ${creditMin} and cash withdrawals start at ${cashMin} per request.`,
     'Self-referral, fake accounts, shared cards, and disposable email addresses earn nothing. We may hold or cancel earnings, disable a code, and refuse a payout when activity looks like fraud or breaks these terms.',
     'You are responsible for your own tax. These terms are not tax advice.',
@@ -99,7 +99,7 @@ export const REFERRAL_PAGE = {
     },
     {
       q: 'How do I get paid?',
-      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Cash is paid by hand.`,
+      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Stripe sends the cash when live payouts are switched on.`,
     },
     {
       q: 'Do I owe tax?',
@@ -111,5 +111,5 @@ export const REFERRAL_PAGE = {
     },
   ],
   support: `Questions go to ${TELEGRAM_HANDLE} on Telegram.`,
-  shareText: `I use STM for the repetitive parts of WoW Forever. ${RISK_ANSWER} Here is my link:`,
+  shareText: 'I use STM for the repetitive parts of WoW Forever. Here is my link:',
 } as const;

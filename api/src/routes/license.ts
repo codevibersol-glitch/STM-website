@@ -7,6 +7,7 @@ import { subscriptionActive } from '../lib/entitlement.ts';
 import { id, machineHash } from '../lib/ids.ts';
 import { recordSubscriptionEvent } from '../lib/subscriptionEvents.ts';
 import { isPlanId, TRIAL_DAYS, TRIAL_PLAN } from '../lib/plans.ts';
+import { recordPulse, type Pulse } from '../lib/presence.ts';
 
 /** ~2× client heartbeat (15 min) — stale seats can be reclaimed after a crash. */
 export const SESSION_TTL_MS = 45 * 60 * 1000;
@@ -15,6 +16,16 @@ const body = z.object({
   key: z.string().min(8).max(80),
   machine: z.string().min(4).max(200),
   session: z.string().min(8).max(120).optional(),
+  gameRunning: z.boolean().optional(),
+  character: z.string().max(64).optional(),
+  className: z.string().max(32).optional(),
+  level: z.number().int().min(0).max(90).optional(),
+  zone: z.string().max(80).optional(),
+  quest: z.string().max(160).optional(),
+  xpPerHour: z.number().finite().min(0).max(20_000_000).optional(),
+  botVersion: z.string().max(40).optional(),
+  lastError: z.string().max(240).optional(),
+  sessionMinutes: z.number().int().min(0).max(200_000).optional(),
 });
 
 export const licenseRoutes = new Hono();
@@ -157,8 +168,9 @@ licenseRoutes.post('/heartbeat', async (c) => {
         sessionToken: seat.sessionToken,
         sessionExpiresAt: seat.sessionExpiresAt,
       })
-      .where(eq(licenses.id, found.lic.id))
-      .run();
+    .where(eq(licenses.id, found.lic.id))
+    .run();
+    await notePulse(found.lic.id, found.lic.userId, parsed.data, now);
     return c.json(okPayload(found.sub, seat.sessionToken));
   }
 
@@ -177,6 +189,7 @@ licenseRoutes.post('/heartbeat', async (c) => {
         .set({ lastSeenAt: now, sessionExpiresAt: expires })
         .where(eq(licenses.id, found.lic.id))
         .run();
+      await notePulse(found.lic.id, found.lic.userId, parsed.data, now);
       return c.json(okPayload(found.sub, clientSession));
     }
     // Wrong token, or client omitted session while a seat is live → kicked / must upgrade.
@@ -195,5 +208,10 @@ licenseRoutes.post('/heartbeat', async (c) => {
     .where(eq(licenses.id, found.lic.id))
     .run();
 
+  await notePulse(found.lic.id, found.lic.userId, parsed.data, now);
   return c.json(okPayload(found.sub, seat.sessionToken));
 });
+
+function notePulse(licenseId: string, userId: string, data: Pulse, now: Date): Promise<void> {
+  return recordPulse(licenseId, userId, data, now);
+}

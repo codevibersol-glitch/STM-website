@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Account } from './Account';
+import { SuperDuper } from './SuperDuper';
 import { Referrals } from './Referrals';
 import { ForeverPlanner } from './ForeverPlanner';
 import { HowItWorks } from './HowItWorks';
@@ -8,7 +9,9 @@ import { Characters, Commitment, Faq, Features, Feedback, Fighter, FloatingTeleg
 import { WhatsNew } from './WhatsNew';
 import { Header } from './Header';
 import { Tabs } from './Tabs';
-import { GUIDE_COPY, SKIP_LINK } from '../data/copy';
+import { FOOTER, GUIDE_COPY, SKIP_LINK } from '../data/copy';
+import { REFERRAL_PAGE } from '../data/referrals';
+import { RISK_ANSWER } from '../data/site';
 import { SHOTS } from '../data/shots';
 import { normalizePath } from '../routes';
 
@@ -112,6 +115,42 @@ export function ReferralsPage({ path }: { path: string }) {
   );
 }
 
+/** Program terms, including how a saved referral code is chosen. */
+export function TermsPage({ path }: { path: string }) {
+  const page = REFERRAL_PAGE;
+  return (
+    <PageShell path={path}>
+      <section id="terms" className="section">
+        <div className="wrap">
+          <h1 id="terms-title" className="section-title">Terms</h1>
+          <p className="section-intro">{page.lead}</p>
+          <ul>
+            {page.terms.map((term) => (
+              <li key={term}>{term}</li>
+            ))}
+          </ul>
+          <p>{page.cookieBody}</p>
+          <p>{RISK_ANSWER}</p>
+        </div>
+      </section>
+    </PageShell>
+  );
+}
+
+/** What the account and the optional referral cookie store. */
+export function PrivacyPage({ path }: { path: string }) {
+  return (
+    <PageShell path={path}>
+      <section id="privacy" className="section">
+        <div className="wrap">
+          <h1 id="privacy-title" className="section-title">Privacy</h1>
+          <p>{FOOTER.privacy}</p>
+        </div>
+      </section>
+    </PageShell>
+  );
+}
+
 /** Account, billing and license key. */
 export function AccountPage({ path }: { path: string }) {
   return (
@@ -178,8 +217,17 @@ export function RoutePage({ path }: { path: string }) {
   if (route === '/builder') return <BuilderPage path={route} />;
   if (route === '/characters') return <CharactersPage path={route} />;
   if (route === '/pricing') return <PricingPage path={route} />;
-  if (route === '/account') return <AccountPage path={route} />;
+  if (route === '/account' || route === '/login') return <AccountPage path={route} />;
   if (route === '/referrals') return <ReferralsPage path={route} />;
+  if (route === '/terms') return <TermsPage path={route} />;
+  if (route === '/privacy') return <PrivacyPage path={route} />;
+  if (route === '/super-duper') {
+    return (
+      <PageShell path={route}>
+        <SuperDuper />
+      </PageShell>
+    );
+  }
   if (route === '/faq') return <FaqPage path={route} />;
   if (route === '/results') return <ResultsPage path={route} />;
   if (route === '/guide') return <GuidePage path={route} />;

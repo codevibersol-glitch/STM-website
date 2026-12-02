@@ -1,7 +1,7 @@
 import { SITE_DESCRIPTION, SITE_TITLE } from './data/site.ts';
 
 /** Routes the site actually ships. The client and the prerender must agree on these. */
-export const ROUTES = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/results', '/pricing', '/account', '/faq', '/guide', '/install', '/referrals'] as const;
+export const ROUTES = ['/', '/play', '/talents', '/new', '/builder', '/characters', '/results', '/pricing', '/account', '/faq', '/guide', '/install', '/referrals', '/terms', '/privacy', '/login'] as const;
 
 export type RoutePath = (typeof ROUTES)[number];
 
@@ -99,6 +99,27 @@ export const ROUTE_META: readonly RouteMeta[] = [
     description: 'Refer a new STM account and earn a share of FLEX, GO and Founder payments for as long as they stay subscribed.',
     indexable: true,
     priority: 0.6,
+  },
+  {
+    path: '/terms',
+    title: 'STM Referral Terms | STM',
+    description: 'The STM referral program terms: rate, hold, credit, cash, and the rules for a new account.',
+    indexable: true,
+    priority: 0.3,
+  },
+  {
+    path: '/privacy',
+    title: 'STM Privacy | STM',
+    description: 'What an STM account stores, and the optional referral cookie that is set only after you agree.',
+    indexable: true,
+    priority: 0.3,
+  },
+  {
+    path: '/login',
+    title: 'STM Sign In | STM',
+    description: 'Sign in to an STM account, or create one, to copy a key and manage a plan.',
+    indexable: false,
+    priority: 0,
   },
 ] as const satisfies readonly RouteMeta[];
 

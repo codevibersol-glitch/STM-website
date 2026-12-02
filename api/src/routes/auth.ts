@@ -18,6 +18,8 @@ import { hashPassword, id, verifyPassword } from '../lib/ids.ts';
 import {
   REF_COOKIE,
   attributeNewAccount,
+  chooseReferralCode,
+  codeIsActive,
   clientIp,
   ensureReferralCode,
   recordLoginIp,
@@ -51,15 +53,15 @@ authRoutes.post('/register', async (c) => {
   if (referralsEnabled()) {
     try {
       await ensureReferralCode(user.id);
-      const formCode = body.data.referralCode?.trim();
+      const typed = body.data.referralCode?.trim();
       const cookieCode = getCookie(c, REF_COOKIE);
-      const code = formCode || cookieCode;
-      if (code) {
+      const chosen = chooseReferralCode(cookieCode, typed, cookieCode ? await codeIsActive(cookieCode) : false);
+      if (chosen.code) {
         await attributeNewAccount({
           userId: user.id,
           email,
-          code,
-          source: formCode ? 'form' : 'cookie',
+          code: chosen.code,
+          source: chosen.source,
           ip: clientIp(c.req.raw.headers),
         });
       }

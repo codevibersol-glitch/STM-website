@@ -3366,6 +3366,80 @@ html[data-motion="reduce"] .embers {
   margin-top: 1.5rem;
 }
 
+.nav-super {
+  color: var(--c-gold-2) !important;
+}
+
+.super-banner {
+  margin: 0;
+  padding: 0.55rem 1rem;
+  background: rgb(232 196 106 / 0.16);
+  color: var(--c-text);
+  text-align: center;
+}
+
+.super-desk h2 {
+  margin: 2.5rem 0 0.8rem;
+}
+
+.super-stats {
+  margin-bottom: 1.5rem;
+}
+
+.super-scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.super-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 44rem;
+}
+
+.super-table th,
+.super-table td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--c-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.super-detail,
+.super-notice {
+  margin: 1rem 0;
+}
+
+.super-actions,
+.super-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.super-desk label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.8rem 0;
+}
+
+.super-desk input,
+.super-desk select {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--c-line);
+  border-radius: 0.7rem;
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.super-history {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
 .account-referral {
   margin-top: 0.5rem;
   margin-bottom: 1.5rem;
@@ -3448,6 +3522,15 @@ html[data-motion="reduce"] .embers {
   margin-top: 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--c-line, rgb(255 255 255 / 0.12));
+  text-align: left;
+}
+
+.referral-dash p,
+.referral-dash h2,
+.referral-dash li,
+.referral-dash td,
+.referral-dash th {
+  text-align: left;
 }
 
 .ref-banner {

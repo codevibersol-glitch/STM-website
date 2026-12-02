@@ -5,6 +5,8 @@ export const users = sqliteTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  /** super-root for the owner account. Null for everyone else. */
+  role: text('role'),
 });
 
 export const sessions = sqliteTable('sessions', {
@@ -24,6 +26,7 @@ export const subscriptions = sqliteTable('subscriptions', {
   status: text('status').notNull(), // active | past_due | canceled | expired
   provider: text('provider').notNull(), // stripe | crypto | manual | nowpayments | trial
   providerRef: text('provider_ref'),
+  currentPeriodStart: integer('current_period_start', { mode: 'timestamp_ms' }),
   currentPeriodEnd: integer('current_period_end', { mode: 'timestamp_ms' }),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -42,6 +45,45 @@ export const licenses = sqliteTable('licenses', {
   sessionToken: text('session_token'),
   sessionExpiresAt: integer('session_expires_at', { mode: 'timestamp_ms' }),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Latest bot check-in for one license. No address and no password. */
+export const botPresence = sqliteTable('bot_presence', {
+  licenseId: text('license_id')
+    .primaryKey()
+    .references(() => licenses.id),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  gameRunning: integer('game_running').notNull(),
+  characterName: text('character_name'),
+  className: text('class_name'),
+  level: integer('level'),
+  zone: text('zone'),
+  quest: text('quest'),
+  xpPerHour: integer('xp_per_hour'),
+  botVersion: text('bot_version'),
+  lastError: text('last_error'),
+  sessionMinutes: integer('session_minutes'),
+});
+
+/** A short trail of check-ins. Capped per license. */
+export const botPresenceHistory = sqliteTable('bot_presence_history', {
+  id: text('id').primaryKey(),
+  licenseId: text('license_id').notNull(),
+  userId: text('user_id').notNull(),
+  at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+  gameRunning: integer('game_running').notNull(),
+  characterName: text('character_name'),
+  className: text('class_name'),
+  level: integer('level'),
+  zone: text('zone'),
+  quest: text('quest'),
+  xpPerHour: integer('xp_per_hour'),
+  botVersion: text('bot_version'),
+  lastError: text('last_error'),
+  sessionMinutes: integer('session_minutes'),
 });
 
 export const payments = sqliteTable('payments', {
@@ -148,9 +190,9 @@ export const referralAttributions = sqliteTable('referral_attributions', {
     .notNull()
     .references(() => users.id),
   code: text('code').notNull(),
-  source: text('source').notNull(),
+  source: text('source').notNull(), // cookie | form | admin
   attributedAt: integer('attributed_at', { mode: 'timestamp_ms' }).notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // active | flagged | void
   flagReason: text('flag_reason'),
   signupIpHash: text('signup_ip_hash'),
   signupEmailNorm: text('signup_email_norm'),
@@ -163,7 +205,10 @@ export const referralDailyStats = sqliteTable('referral_daily_stats', {
   clicks: integer('clicks').notNull(),
 });
 
-/** One row per paid invoice. amount_cents is the original commission and is not rewritten. */
+/**
+ * One row per paid invoice. amount_cents is the original commission and is not rewritten.
+ * Refunds add ledger rows. reversed_cents is not stored.
+ */
 export const referralCommissions = sqliteTable('referral_commissions', {
   id: text('id').primaryKey(),
   referrerUserId: text('referrer_user_id')
@@ -180,7 +225,7 @@ export const referralCommissions = sqliteTable('referral_commissions', {
   rateBps: integer('rate_bps').notNull(),
   amountCents: integer('amount_cents').notNull(),
   currency: text('currency').notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // pending | available | consumed | held | reversed | void
   accruedAt: integer('accrued_at', { mode: 'timestamp_ms' }).notNull(),
   availableAt: integer('available_at', { mode: 'timestamp_ms' }).notNull(),
   stripeInvoiceId: text('stripe_invoice_id'),
@@ -194,7 +239,7 @@ export const referralCommissions = sqliteTable('referral_commissions', {
 export const referralLedger = sqliteTable('referral_ledger', {
   id: text('id').primaryKey(),
   referrerUserId: text('referrer_user_id').notNull(),
-  kind: text('kind').notNull(),
+  kind: text('kind').notNull(), // accrual | reversal | payout | payout_failed | adjustment
   amountCents: integer('amount_cents').notNull(),
   commissionId: text('commission_id'),
   payoutId: text('payout_id'),
@@ -213,6 +258,8 @@ export const referralPayoutProfiles = sqliteTable('referral_payout_profiles', {
   cashDetailsEnc: text('cash_details_enc'),
   cashDetailsMask: text('cash_details_mask'),
   stripeConnectAccountId: text('stripe_connect_account_id'),
+  /** 1 after Stripe reports payouts_enabled on the Express account. */
+  payoutsEnabled: integer('payouts_enabled').notNull().default(0),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
@@ -221,11 +268,11 @@ export const referralPayouts = sqliteTable('referral_payouts', {
   referrerUserId: text('referrer_user_id')
     .notNull()
     .references(() => users.id),
-  method: text('method').notNull(),
+  method: text('method').notNull(), // credit | cash
   rail: text('rail').notNull(),
   amountCents: integer('amount_cents').notNull(),
   currency: text('currency').notNull(),
-  status: text('status').notNull(),
+  status: text('status').notNull(), // requested | processing | paid | failed | cancelled | held
   externalRef: text('external_ref'),
   idempotencyKey: text('idempotency_key').notNull(),
   requestedAt: integer('requested_at', { mode: 'timestamp_ms' }).notNull(),
@@ -246,6 +293,39 @@ export const billingCustomers = sqliteTable('billing_customers', {
 export const referralCardFingerprints = sqliteTable('referral_card_fingerprints', {
   userId: text('user_id').notNull(),
   fingerprint: text('fingerprint').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Runtime switches the owner can flip without a rebuild. Values are short tokens, never secrets. */
+export const opsSettings = sqliteTable('ops_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Site announcements. The public read returns the body only. */
+export const announcements = sqliteTable('announcements', {
+  id: text('id').primaryKey(),
+  body: text('body').notNull(),
+  active: integer('active').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdBy: text('created_by').notNull(),
+});
+
+/** Stripe delivery health. Event id and type only — the payload is not stored. */
+export const stripeWebhookReceipts = sqliteTable('stripe_webhook_receipts', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id').notNull().unique(),
+  eventType: text('event_type').notNull(),
+  receivedAt: integer('received_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** An attributed payment that did not become a commission. No payment payload is stored. */
+export const referralAlerts = sqliteTable('referral_alerts', {
+  id: text('id').primaryKey(),
+  kind: text('kind').notNull(),
+  sourceRef: text('source_ref').notNull().unique(),
+  detail: text('detail'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 

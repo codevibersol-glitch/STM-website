@@ -791,6 +791,13 @@ export function Footer({ nav = NAV }: { nav?: readonly NavItem[] }) {
             <Icon name="shield" />
             {FOOTER.privacy}
           </p>
+          <p className="footer-privacy">
+            <a href="/privacy">Privacy</a>
+            {' · '}
+            <a href="/terms">Terms</a>
+            {' · '}
+            <a href="/login">Sign in</a>
+          </p>
         </div>
         <nav aria-label="Footer">
           <ul className="footer-nav">

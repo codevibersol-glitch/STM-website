@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { migrate } from '../db/migrate.ts';
-import { db } from '../db/index.ts';
-import { referralCommissions, referralLedger, users } from '../db/schema.ts';
+import { client, db } from '../db/index.ts';
+import { referralAlerts, referralCommissions, referralLedger, referralPayouts, users } from '../db/schema.ts';
 import { app } from '../app.ts';
 import { hashPassword, id } from './ids.ts';
 import {
@@ -17,9 +17,13 @@ import {
   balancesFor,
   cashBaseExcludingTax,
   checkoutPaymentBaseCents,
+  chooseReferralCode,
+  clientIp,
   commissionCents,
   ensureReferralCode,
   holdCommissionForDispute,
+  noteMissingCommission,
+  recordClick,
   isDisposableEmail,
   normalizeEmail,
   referralsEnabled,
@@ -359,5 +363,99 @@ describe('accrual, reversal and payouts', () => {
       },
     }).catch((err: Error) => err);
     assert.equal((missing as Error).message, 'below_credit_minimum');
+  });
+
+  it('holds a Founder commission that only has a payment intent', async () => {
+    const referrer = await makeUser();
+    const buyer = await makeUser();
+    const code = await ensureReferralCode(referrer.id);
+    await attributeNewAccount({ userId: buyer.id, email: buyer.email, code, source: 'form' });
+    await accrueCommission({
+      referredUserId: buyer.id,
+      plan: 'founder',
+      sourceType: 'stripe_payment',
+      sourceRef: `stripe_payment:pi_${buyer.id}`,
+      baseCents: 25000,
+      grossCents: 25000,
+      stripePaymentIntentId: `pi_${buyer.id}`,
+    });
+    await holdCommissionForDispute({ paymentIntentId: `pi_${buyer.id}` });
+    const held = await db.select().from(referralCommissions).where(eq(referralCommissions.stripePaymentIntentId, `pi_${buyer.id}`)).get();
+    assert.equal(held?.status, 'held');
+    await resolveDispute({ paymentIntentId: `pi_${buyer.id}`, disputeId: `dp_pi_${buyer.id}`, outcome: 'lost' });
+    const lost = await db.select().from(referralCommissions).where(eq(referralCommissions.stripePaymentIntentId, `pi_${buyer.id}`)).get();
+    assert.equal(lost?.status, 'reversed');
+  });
+
+  it('does not write a payout when live Stripe is blocked', async () => {
+    const referrer = await makeUser();
+    const buyer = await makeUser();
+    const code = await ensureReferralCode(referrer.id);
+    await attributeNewAccount({ userId: buyer.id, email: buyer.email, code, source: 'form' });
+    await accrueCommission({
+      referredUserId: buyer.id,
+      plan: 'go',
+      sourceType: 'stripe_invoice',
+      sourceRef: `stripe_invoice:in_live_${buyer.id}`,
+      baseCents: 4500,
+      grossCents: 4500,
+    });
+    await releaseDueCommissions(new Date(Date.now() + 31 * 86_400_000));
+    const prevKey = process.env.STRIPE_SECRET_KEY;
+    const prevAllow = process.env.REFERRALS_ALLOW_LIVE_STRIPE;
+    const prevContext = process.env.CONTEXT;
+    process.env.STRIPE_SECRET_KEY = 'sk_live_blocked_example';
+    process.env.REFERRALS_ALLOW_LIVE_STRIPE = 'true';
+    process.env.CONTEXT = 'deploy-preview';
+    const blocked = await requestPayout({
+      userId: referrer.id,
+      email: referrer.email,
+      method: 'credit',
+      rail: 'stripe_balance',
+      amountCents: CREDIT_MIN_CENTS,
+      idempotencyKey: `live-${referrer.id}`,
+    }).catch((err: Error) => err);
+    if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = prevKey;
+    if (prevAllow === undefined) delete process.env.REFERRALS_ALLOW_LIVE_STRIPE;
+    else process.env.REFERRALS_ALLOW_LIVE_STRIPE = prevAllow;
+    if (prevContext === undefined) delete process.env.CONTEXT;
+    else process.env.CONTEXT = prevContext;
+    assert.equal((blocked as Error).message, 'stripe_live_blocked');
+    const rows = await db.select().from(referralPayouts).where(eq(referralPayouts.referrerUserId, referrer.id)).all();
+    assert.equal(rows.length, 0);
+  });
+
+  it('counts a click without relying on ON CONFLICT', async () => {
+    const referrer = await makeUser();
+    const code = await ensureReferralCode(referrer.id);
+    assert.equal(await recordClick(code), true);
+    assert.equal(await recordClick(code), true);
+    const found = await client.execute({ sql: 'SELECT clicks FROM referral_daily_stats WHERE code = ?', args: [code] });
+    assert.equal(Number(found.rows[0]?.clicks ?? 0), 2);
+  });
+
+  it('records an alert when a paid invoice cannot become a commission', async () => {
+    const buyer = await makeUser();
+    await noteMissingCommission(`stripe_invoice:in_usd_${buyer.id}`, buyer.id, 'non_eur');
+    const row = await db.select().from(referralAlerts).where(eq(referralAlerts.sourceRef, `stripe_invoice:in_usd_${buyer.id}`)).get();
+    assert.equal(row?.kind, 'missing_commission');
+    await noteMissingCommission(`stripe_invoice:in_usd_${buyer.id}`, buyer.id, 'non_eur');
+    const rows = await db.select().from(referralAlerts).where(eq(referralAlerts.sourceRef, `stripe_invoice:in_usd_${buyer.id}`)).all();
+    assert.equal(rows.length, 1);
+  });
+});
+
+describe('referral input rules', () => {
+  it('lets an active cookie win over a typed code', () => {
+    assert.deepEqual(chooseReferralCode('COOKIE', 'TYPED', true), { code: 'COOKIE', source: 'cookie' });
+    assert.deepEqual(chooseReferralCode('COOKIE', 'TYPED', false), { code: 'TYPED', source: 'form' });
+    assert.deepEqual(chooseReferralCode(undefined, 'TYPED', false), { code: 'TYPED', source: 'form' });
+  });
+
+  it('reads only the Netlify client IP header', () => {
+    const headers = { get: (name: string) => (name === 'x-forwarded-for' ? '1.2.3.4' : name === 'x-nf-client-connection-ip' ? '9.9.9.9' : null) };
+    assert.equal(clientIp(headers), '9.9.9.9');
+    assert.equal(clientIp({ get: () => null }), '');
   });
 });
