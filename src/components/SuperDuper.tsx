@@ -9,6 +9,23 @@ function money(cents: number | null | undefined): string {
   return `${sign}€${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
 
+const TABS = [
+  ['overview', 'Overview'],
+  ['customers', 'Customers'],
+  ['players', 'Players and tool'],
+  ['referrals', 'Referrals'],
+  ['controls', 'Controls'],
+  ['audit', 'Audit'],
+] as const;
+
+type DeskTab = (typeof TABS)[number][0];
+
+function tabFromLocation(): DeskTab {
+  if (typeof window === 'undefined') return 'overview';
+  const name = window.location.hash.replace('#', '');
+  return TABS.some((tab) => tab[0] === name) ? (name as DeskTab) : 'overview';
+}
+
 function when(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -29,6 +46,19 @@ export function SuperDuper() {
   const [announcement, setAnnouncement] = useState('');
   const [detail, setDetail] = useState<SuperCustomer | null>(null);
   const [picked, setPicked] = useState<SuperCustomerRow | null>(null);
+  const [tab, setTab] = useState<DeskTab>(tabFromLocation);
+
+  function chooseTab(next: DeskTab) {
+    setTab(next);
+    if (typeof window === 'undefined') return;
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${next}`);
+  }
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromLocation());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   const load = () => {
     setError('');
@@ -93,11 +123,19 @@ export function SuperDuper() {
         <header className="section-head">
           <p className="eyebrow">Owner</p>
           <h1 id="super-title" className="section-title">Super Duper</h1>
-          <p className="section-intro">Accounts, licenses, play sessions, and referral payouts. Lists use account ids. A change asks you to confirm before it is sent.</p>
+          <p className="section-intro">This is the owner area. Lists use account ids. A change asks you to confirm before it is sent. Referrals are their own tab.</p>
         </header>
         {error ? <p className="form-error">{error}</p> : null}
         {notice ? <p className="super-notice">{notice}</p> : null}
+        <div className="super-tabs" role="tablist" aria-label="Owner area">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" id={`super-tab-${id}`} aria-selected={tab === id} aria-controls={`super-panel-${id}`} onClick={() => chooseTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
 
+        {tab === 'overview' ? <div className="super-panel" role="tabpanel" id="super-panel-overview" aria-labelledby="super-tab-overview">
         <h2>Needs attention</h2>
         <ul className="plans super-stats">
           <li className="plan"><h3>Payouts to approve</h3><p className="plan-price">{data.attention.payoutsAwaitingApproval}</p></li>
@@ -106,7 +144,25 @@ export function SuperDuper() {
           <li className="plan"><h3>Cash on hold</h3><p className="plan-price">{data.attention.cashHolds ?? 0}</p><p className="plan-note">Risk rules retry these. No approval is required.</p></li>
           <li className="plan"><h3>Paid, no commission</h3><p className="plan-price">{data.attention.missingCommissions ?? 0}</p><p className="plan-note">An attributed payment did not become a commission. Often a currency other than EUR.</p></li>
         </ul>
+        <h2>Key numbers</h2>
+        <ul className="plans super-stats">
+          <li className="plan"><h3>Accounts</h3><p className="plan-price">{data.ops.accounts}</p></li>
+          <li className="plan"><h3>Licenses</h3><p className="plan-price">{data.ops.licenses}</p></li>
+          <li className="plan"><h3>Subscriptions</h3><p className="plan-price">{data.ops.subscriptions}</p></li>
+          <li className="plan"><h3>Active now</h3><p className="plan-price">{data.players.activeNow}</p></li>
+        </ul>
+        <p>Stripe webhook last event: {data.ops.stripeLastEventAt ? when(data.ops.stripeLastEventAt) : 'No Stripe event has been recorded.'}</p>
+        <h3>Recent payments</h3>
+        <ul>
+          {data.ops.recentPayments.map((row) => (
+            <li key={`${row.at}-${row.plan}`}>{when(row.at)} · {row.plan} · {money(row.amountCents)} · {row.provider}</li>
+          ))}
+        </ul>
+        <h3>Recent signups</h3>
+        <ul>{data.ops.recentSignups.map((row) => <li key={row.accountId}>{when(row.at)} · {row.account}</li>)}</ul>
+        </div> : null}
 
+        {tab === 'customers' ? <div className="super-panel" role="tabpanel" id="super-panel-customers" aria-labelledby="super-tab-customers">
         <h2>Customers</h2>
         <div className="super-scroll">
           <table className="super-table">
@@ -182,7 +238,9 @@ export function SuperDuper() {
             ) : <p>No play history stored for this account.</p>}
           </article>
         ) : null}
+        </div> : null}
 
+        {tab === 'players' ? <div className="super-panel" role="tabpanel" id="super-panel-players" aria-labelledby="super-tab-players">
         <h2>Players and the tool</h2>
         <ul className="plans super-stats">
           <li className="plan"><h3>Active now</h3><p className="plan-price">{data.players.activeNow}</p></li>
@@ -207,8 +265,10 @@ export function SuperDuper() {
             </tbody>
           </table>
         </div>
+        </div> : null}
 
-        <h2>Referrals and payouts</h2>
+        {tab === 'referrals' ? <div className="super-panel" role="tabpanel" id="super-panel-referrals" aria-labelledby="super-tab-referrals">
+        <h2>Referrals</h2>
         <p>{data.referrals.codes} codes · {data.referrals.attributions} attributions</p>
         <Confirm id="release" pending={pending} label="Release matured commissions" onAsk={setPending} onRun={() => void act('release', '/release', {})} />
         <div className="super-scroll">
@@ -240,7 +300,41 @@ export function SuperDuper() {
             </tbody>
           </table>
         </div>
+        <h3>Commissions</h3>
+        <div className="super-scroll">
+          <table className="super-table">
+            <thead><tr><th>Referrer</th><th>Referred</th><th>Plan</th><th>Status</th><th>Amount</th><th>Available</th></tr></thead>
+            <tbody>
+              {(data.referrals.commissions ?? []).map((row) => (
+                <tr key={row.id}>
+                  <td>{row.account}</td><td>{row.referred}</td><td>{row.plan}</td><td>{row.status}</td><td>{money(row.amountCents)}</td><td>{when(row.availableAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3>Cash on hold</h3>
+        <div className="super-scroll">
+          <table className="super-table">
+            <thead><tr><th>Account</th><th>Amount</th><th>Reason</th></tr></thead>
+            <tbody>
+              {data.payouts.filter((row) => row.status === 'held').map((row) => (
+                <tr key={row.id}><td>{row.account}</td><td>{money(row.amountCents)}</td><td>{row.holdReason ?? row.failureReason ?? 'risk'}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3>Connect</h3>
+        {(data.referrals.connect ?? []).length ? (
+          <ul>
+            {(data.referrals.connect ?? []).map((row) => (
+              <li key={row.accountId}>{row.account} · {row.connected ? 'account linked' : 'no Connect account'} · {row.payoutsEnabled ? 'payouts on' : 'payouts off'}{row.rail ? ` · ${row.rail}` : ''}</li>
+            ))}
+          </ul>
+        ) : <p>No Connect profiles yet.</p>}
+        </div> : null}
 
+        {tab === 'controls' ? <div className="super-panel" role="tabpanel" id="super-panel-controls" aria-labelledby="super-tab-controls">
         <h2>Controls</h2>
         <p>
           {data.ops.hostReferralsEnabled
@@ -269,33 +363,21 @@ export function SuperDuper() {
           ))}
         </ul>
 
-        <h2>Important for the future</h2>
-        <ul className="plans super-stats">
-          <li className="plan"><h3>Accounts</h3><p className="plan-price">{data.ops.accounts}</p></li>
-          <li className="plan"><h3>Licenses</h3><p className="plan-price">{data.ops.licenses}</p></li>
-          <li className="plan"><h3>Subscriptions</h3><p className="plan-price">{data.ops.subscriptions}</p></li>
-        </ul>
-        <p>Stripe webhook last event: {data.ops.stripeLastEventAt ? when(data.ops.stripeLastEventAt) : 'No Stripe event has been recorded.'}</p>
-        <h3>Recent payments</h3>
-        <ul>
-          {data.ops.recentPayments.map((row) => (
-            <li key={`${row.at}-${row.plan}`}>{when(row.at)} · {row.plan} · {money(row.amountCents)} · {row.provider}</li>
-          ))}
-        </ul>
-        <h3>Recent signups</h3>
-        <ul>{data.ops.recentSignups.map((row) => <li key={row.accountId}>{when(row.at)} · {row.account}</li>)}</ul>
+        <h2>Not on this desk yet</h2>
         <ul className="plans">
           <li className="plan"><h3>Refund from this screen</h3><p className="plan-note">Not built yet.</p></li>
-          <li className="plan"><h3>Stripe Connect payouts</h3><p className="plan-note">Not built yet.</p></li>
           <li className="plan"><h3>Push a build to one account</h3><p className="plan-note">Not built yet.</p></li>
         </ul>
+        </div> : null}
 
+        {tab === 'audit' ? <div className="super-panel" role="tabpanel" id="super-panel-audit" aria-labelledby="super-tab-audit">
         <h2>Audit</h2>
         <ul className="super-history">
           {data.audit.map((row) => (
             <li key={`${row.at}-${row.action}-${row.entityId}`}>{when(row.at)} · {row.actor} · {row.action} · {row.entityType}</li>
           ))}
         </ul>
+        </div> : null}
       </div>
     </section>
   );

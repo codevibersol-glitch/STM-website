@@ -53,8 +53,8 @@ describe('super root access', () => {
     const hidden = await app.request('/super', { headers: { cookie: stranger.cookie } });
     const missing = await app.request('/super');
     const open = await app.request('/super', { headers: { cookie: root.cookie } });
-    assert.equal(hidden.status, 404);
-    assert.equal(missing.status, 404);
+    assert.equal(hidden.status, 403);
+    assert.equal(missing.status, 401);
     assert.equal(open.status, 200);
     const body = (await open.json()) as { customers: Array<Record<string, unknown>> };
     assert.equal(JSON.stringify(body).includes(SUPER_ROOT_EMAIL), false);

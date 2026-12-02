@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ensureMigrated } from '../../api/src/app.ts';
 import { userFromSession } from '../../api/src/lib/auth.ts';
 
-/** Serves the owner page. Everyone else gets the same 404 as a missing path. */
+/** Serves the owner page. Anonymous callers get 401. Any other signed-in account gets 403. */
 export default async (req: Request) => {
   await ensureMigrated();
   const cookie = req.headers.get('cookie') ?? '';
@@ -11,8 +11,9 @@ export default async (req: Request) => {
   const sessionId = match?.[1] ? decodeURIComponent(match[1]) : undefined;
   const user = await userFromSession(sessionId);
   if (!user?.superRoot) {
-    return new Response('<!doctype html><title>Not found</title><meta name="robots" content="noindex"><p>This path is not on the map.</p>', {
-      status: 404,
+    const status = user ? 403 : 401;
+    return new Response('<!doctype html><title>Not allowed</title><meta name="robots" content="noindex"><p>This owner area is closed.</p>', {
+      status,
       headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' },
     });
   }

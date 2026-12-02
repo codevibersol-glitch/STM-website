@@ -89,7 +89,8 @@ export async function requireAdmin(c: Context, next: Next) {
 /** Owner area. Missing and unauthorized both look like a missing route. */
 export async function requireSuperRoot(c: Context, next: Next) {
   const user = await userFromSession(readSessionId(c));
-  if (!user?.superRoot) return c.json({ error: 'not_found' }, 404);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  if (!user.superRoot) return c.json({ error: 'forbidden' }, 403);
   c.set('user', user);
   await next();
 }
