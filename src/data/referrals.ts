@@ -54,16 +54,17 @@ export const REFERRAL_PAGE = {
   paidTitle: 'When you get paid',
   paidBody: `Each earning waits ${program.holdDays} days, so a refund in that window can be taken back. After that it is available. If they cancel, new earnings stop. If they subscribe again later, earnings start again. The attachment does not expire.`,
   takeTitle: 'How to take it',
-  takeIntro: 'You choose every time you withdraw. There is no default.',
+  takeIntro: 'You choose credit or cash every time you withdraw. The amount starts as your full available balance.',
   creditTitle: 'Account credit',
-  creditBody: `The minimum is ${creditMin} for credit. We add the amount to your Stripe customer balance in EUR. Stripe applies it to your next subscription invoice. It cannot pay for a Founder purchase, it is not cash, and it cannot be converted later. If you pay with crypto and have a monthly plan, you can turn credit into extra days on that plan instead.`,
+  creditBody: `The minimum is ${creditMin} for credit. We add the amount to your Stripe customer balance in EUR. Stripe applies it to your next subscription invoice. It cannot pay for a Founder purchase, it is not cash, and it cannot be converted later. If you pay for STM with crypto and have a monthly plan, you can turn credit into extra days on that plan instead.`,
   cashTitle: 'Cash',
   cashBody: `The minimum is ${cashMin} for cash. Cash is sent in EUR through Stripe to a connected account after you finish setup. It waits out the hold. Risk rules can pause a payout and retry it on their own. You can have one open cash request at a time.`,
   rulesTitle: 'Rules and fair play',
   rules: [
     'You cannot refer yourself, another account you control, or a card that already paid on your account.',
     'A new account only. People who already had an account are not attached afterwards.',
-    'Refunds and lost card disputes reverse the matching earning, including after it was paid out. A negative balance is kept and taken from later earnings.',
+    'Refunds and lost card disputes reverse the matching earning, including after it was paid out. The balance can go negative and is taken from later earnings.',
+    'Cash can be paused by a risk rule, such as a new account, a recent reversal, or a shared card. A paused payout retries on its own.',
     'No spam, no unsolicited messages, and no ads on the STM name.',
     RISK_ANSWER,
     'Do not claim the tool is hidden, free of account risk, or endorsed. The risk answer applies to anyone you refer. Breaking these rules can forfeit earnings.',
@@ -91,7 +92,7 @@ export const REFERRAL_PAGE = {
     },
     {
       q: 'What if they refund?',
-      a: 'The matching earning is reversed. If it was already paid to you, the amount is taken from later earnings.',
+      a: 'The matching earning is reversed. If it was already paid to you, your balance goes down by that amount and later earnings pay it back.',
     },
     {
       q: 'Can I refer myself?',
@@ -99,7 +100,7 @@ export const REFERRAL_PAGE = {
     },
     {
       q: 'How do I get paid?',
-      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}) each time you withdraw. Stripe sends the cash when live payouts are switched on.`,
+      a: `Choose account credit (from ${creditMin}) or cash (from ${cashMin}). Credit is a Stripe balance on a later invoice. Cash is sent in EUR by Stripe to a connected account after you finish setup.`,
     },
     {
       q: 'Do I owe tax?',

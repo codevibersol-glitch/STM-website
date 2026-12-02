@@ -1987,6 +1987,11 @@ html[data-font="dyslexic"] {
     font-family: var(--f-body);
     font-size: 1rem;
   }
+  .referral-earn .plan-billing {
+    display: block;
+    margin: 0.35rem 0 0;
+    line-height: 1.35;
+  }
   .plan-save {
     margin: 0;
     color: var(--c-teal);
@@ -2269,25 +2274,21 @@ html[data-font="dyslexic"] {
   .faq details[open] .faq-marker {
     transform: rotate(180deg);
   }
+  .faq-answer,
+  .faq details ul,
+  .faq details li {
+    color: var(--c-muted);
+  }
   .faq-answer {
     margin: 0;
     padding: 0 1.35rem 1.3rem;
-    color: var(--c-muted);
   }
-  @supports (interpolate-size: allow-keywords) {
-    .faq details {
-      interpolate-size: allow-keywords;
-    }
-    .faq details::details-content {
-      block-size: 0;
-      overflow: clip;
-      transition:
-        block-size 0.35s ease,
-        content-visibility 0.35s allow-discrete;
-    }
-    .faq details[open]::details-content {
-      block-size: auto;
-    }
+  .faq details ul {
+    margin: 0;
+    padding: 0 1.35rem 1.3rem 2.4rem;
+  }
+  .faq details li + li {
+    margin-top: 0.45rem;
   }
 
   /* ----------------------------------------------------------------------------- feedback */
@@ -3485,6 +3486,14 @@ html[data-motion="reduce"] .embers {
 .referral-link-card {
   margin-bottom: 1.25rem;
 }
+.referral-rules {
+  margin: 0 0 1.25rem;
+  padding-left: 1.2rem;
+  color: var(--c-muted);
+}
+.referral-rules li + li {
+  margin-top: 0.45rem;
+}
 .referral-stats {
   display: grid;
   gap: 0.75rem;
@@ -3516,6 +3525,19 @@ html[data-motion="reduce"] .embers {
 .referral-withdraw {
   max-width: 28rem;
   margin-top: 1rem;
+}
+.referral-withdraw .check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.referral-withdraw .check-row input {
+  width: auto;
+  min-height: 0;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .referral-history {
   margin: 1rem 0 0;

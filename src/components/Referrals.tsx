@@ -28,9 +28,9 @@ export function Referrals() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<'credit' | 'cash' | null>(null);
-  const [rail, setRail] = useState<'stripe_balance' | 'days' | 'bank' | 'paypal' | 'crypto' | 'stripe_connect'>('stripe_balance');
+  const [rail, setRail] = useState<'stripe_balance' | 'days' | 'stripe_connect'>('stripe_balance');
   const [amount, setAmount] = useState('');
-  const [detail, setDetail] = useState('');
+  const [partial, setPartial] = useState(false);
   const [busy, setBusy] = useState(false);
   const page = REFERRAL_PAGE;
 
@@ -75,14 +75,7 @@ export function Referrals() {
     setBusy(true);
     setError(null);
     try {
-      const amountCents = Math.round(Number(amount) * 100);
-      if (method === 'cash' && detail.trim()) {
-        await api.referralProfile({
-          preferredMethod: 'cash',
-          cashRail: rail === 'bank' || rail === 'paypal' || rail === 'crypto' ? rail : 'paypal',
-          cashDetail: detail.trim(),
-        });
-      }
+      const amountCents = partial ? Math.round(Number(amount) * 100) : dash.availableCents;
       await api.referralPayout({
         method,
         rail: method === 'credit' ? (rail === 'days' ? 'days' : 'stripe_balance') : 'stripe_connect',
@@ -90,7 +83,7 @@ export function Referrals() {
         idempotencyKey: crypto.randomUUID().replace(/-/g, ''),
       });
       setAmount('');
-      setDetail('');
+      setPartial(false);
       await load();
     } catch (err) {
       setError(payoutMessage(err));
@@ -152,10 +145,8 @@ export function Referrals() {
               <li key={row.plan} className={row.plan === 'GO' ? 'plan plan-highlight' : 'plan'}>
                 <h3>{row.plan}</h3>
                 <p className="plan-when">They pay {row.price}</p>
-                <p className="plan-price">
-                  {row.earn}
-                  <span className="plan-billing">{row.when}</span>
-                </p>
+                <p className="plan-price">{row.earn}</p>
+                <p className="plan-billing">{row.when}</p>
               </li>
             ))}
           </ul>
@@ -193,18 +184,12 @@ export function Referrals() {
           <h2 id="referral-rules-title" className="section-title">
             {page.rulesTitle}
           </h2>
+          <ul className="referral-rules">
+            {page.rules.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
           <div className="faq">
-            <details>
-              <summary>
-                <span>{page.rulesTitle}</span>
-                <Icon name="chevron" className="icon faq-marker" />
-              </summary>
-              <ul>
-                {page.rules.map((rule) => (
-                  <li key={rule}>{rule}</li>
-                ))}
-              </ul>
-            </details>
             <details>
               <summary>
                 <span>{page.cookieTitle}</span>
@@ -268,12 +253,12 @@ export function Referrals() {
               </button>
             </article>
             <ul className="referral-stats">
-              <li className="plan"><span>Clicks</span><strong>{dash.clicks30d}</strong></li>
-              <li className="plan"><span>Sign-ups</span><strong>{dash.signups}</strong></li>
-              <li className="plan"><span>Paying</span><strong>{dash.paying}</strong></li>
-              <li className="plan"><span>Pending</span><strong>{euros(dash.pendingCents)}</strong></li>
-              <li className="plan"><span>Available</span><strong>{euros(dash.availableCents)}</strong></li>
-              <li className="plan"><span>Paid out</span><strong>{euros(dash.paidCents)}</strong></li>
+              <li className="plan"><span>Clicks</span> <strong>{dash.clicks30d}</strong></li>
+              <li className="plan"><span>Sign-ups</span> <strong>{dash.signups}</strong></li>
+              <li className="plan"><span>Paying</span> <strong>{dash.paying}</strong></li>
+              <li className="plan"><span>Pending</span> <strong>{euros(dash.pendingCents)}</strong></li>
+              <li className="plan"><span>Available</span> <strong>{euros(dash.availableCents)}</strong></li>
+              <li className="plan"><span>Paid out</span> <strong>{euros(dash.paidCents)}</strong></li>
             </ul>
             {dash.nextReleaseAt ? <p>Next release {formatDay(dash.nextReleaseAt)}</p> : null}
 
@@ -311,48 +296,70 @@ export function Referrals() {
             <h2 className="section-title">Withdraw</h2>
             <p className="section-intro">Pick one. Neither is selected for you.</p>
             <div className="referral-pay">
-              <button type="button" className={method === 'credit' ? 'plan plan-highlight' : 'plan'} onClick={() => setMethod('credit')}>
+              <button type="button" className={method === 'credit' ? 'plan plan-highlight' : 'plan'} onClick={() => { setMethod('credit'); setPartial(false); setAmount(''); }}>
                 <h3>{page.creditTitle}</h3>
                 <p className="plan-note">From the credit minimum. Applied to a later invoice, or as extra days.</p>
               </button>
-              <button type="button" className={method === 'cash' ? 'plan plan-highlight' : 'plan'} onClick={() => { setMethod('cash'); setRail('stripe_connect'); }}>
+              <button type="button" className={method === 'cash' ? 'plan plan-highlight' : 'plan'} onClick={() => { setMethod('cash'); setRail('stripe_connect'); setPartial(false); setAmount(''); }}>
                 <h3>{page.cashTitle}</h3>
-                <p className="plan-note">From the cash minimum. Paid by hand to bank, PayPal, or crypto.</p>
+                <p className="plan-note">From the cash minimum. Stripe sends it in EUR to your connected account.</p>
               </button>
             </div>
             {method ? (
               <div className="account-form referral-withdraw">
-                <label>
-                  Amount in EUR
-                  <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                </label>
-                {method === 'credit' ? (
-                  <label>
-                    Apply as
-                    <select value={rail === 'days' ? 'days' : 'stripe_balance'} onChange={(e) => setRail(e.target.value === 'days' ? 'days' : 'stripe_balance')}>
-                      <option value="stripe_balance">Stripe balance on the next invoice</option>
-                      <option value="days">Extra days on a monthly plan</option>
-                    </select>
-                  </label>
-                ) : dash.connect?.payoutsEnabled ? (
-                  <p className="plan-note">Cash is sent in EUR to your Stripe account. No extra approval step.</p>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      void api.referralConnect().then((res) => {
-                        window.location.href = res.url;
-                      }).catch((err: unknown) => setError(err instanceof Error ? err.message : 'connect_failed'));
-                    }}
-                  >
-                    Set up cash payouts
-                  </button>
-                )}
-                <button type="button" className="btn btn-gold" disabled={busy} onClick={() => void withdraw()}>
-                  Request withdrawal
-                </button>
-                {error ? <p className="form-error">{error}</p> : null}
+                {(() => {
+                  const minCents = method === 'cash' ? dash.minimums.cashCents : dash.minimums.creditCents;
+                  const available = dash.availableCents;
+                  const typed = Math.round(Number(amount) * 100);
+                  const short = available < minCents;
+                  const partialBad = partial && (!Number.isFinite(typed) || typed < minCents || typed > available);
+                  const blocked = short || partialBad;
+                  return (
+                    <>
+                      <p>
+                        Withdraw all {euros(available)}.
+                        {short ? ` You need ${euros(minCents - available)} more for ${method === 'cash' ? 'cash' : 'credit'}.` : ''}
+                      </p>
+                      <label className="check-row">
+                        <input type="checkbox" checked={partial} onChange={(e) => { setPartial(e.target.checked); if (!e.target.checked) setAmount(''); }} />
+                        Withdraw a smaller amount
+                      </label>
+                      {partial ? (
+                        <label>
+                          Partial amount in EUR
+                          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                        </label>
+                      ) : null}
+                      {method === 'credit' ? (
+                        <label>
+                          Apply as
+                          <select value={rail === 'days' ? 'days' : 'stripe_balance'} onChange={(e) => setRail(e.target.value === 'days' ? 'days' : 'stripe_balance')}>
+                            <option value="stripe_balance">Stripe balance on the next invoice</option>
+                            <option value="days">Extra days on a monthly plan</option>
+                          </select>
+                        </label>
+                      ) : dash.connect?.payoutsEnabled ? (
+                        <p className="plan-note">Cash is sent in EUR to your Stripe account.</p>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            void api.referralConnect().then((res) => {
+                              window.location.href = res.url;
+                            }).catch((err: unknown) => setError(err instanceof Error ? err.message : 'connect_failed'));
+                          }}
+                        >
+                          Set up cash payouts
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-gold" disabled={busy || blocked} onClick={() => void withdraw()}>
+                        {partial ? 'Request withdrawal' : 'Withdraw all'}
+                      </button>
+                      {error ? <p className="form-error">{error}</p> : null}
+                    </>
+                  );
+                })()}
               </div>
             ) : null}
             {payouts.length > 0 ? (
