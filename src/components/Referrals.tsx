@@ -13,8 +13,11 @@ function formatDay(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
 }
 
+const cashSetupMessage = 'Cash payouts are being set up, try again soon; credit works now';
+
 function payoutMessage(err: unknown): string {
   const code = err instanceof Error ? err.message : 'payout_failed';
+  if (code === 'connect_failed' || code === 'connect_not_ready') return cashSetupMessage;
   if (code === 'stripe_live_blocked') return 'Not live yet. Stripe payouts are off, and nothing was saved.';
   return code;
 }
@@ -347,7 +350,7 @@ export function Referrals() {
                           onClick={() => {
                             void api.referralConnect().then((res) => {
                               window.location.href = res.url;
-                            }).catch((err: unknown) => setError(err instanceof Error ? err.message : 'connect_failed'));
+                            }).catch((err: unknown) => setError(payoutMessage(err)));
                           }}
                         >
                           Set up cash payouts

@@ -165,7 +165,9 @@ referralRoutes.post('/connect', requireUser, async (c) => {
     return c.json({ url: link.url });
   } catch (err) {
     if (err instanceof ReferralError) return c.json({ error: err.code }, err.status as 400);
-    console.error(`connect failed: ${publicErrorMessage(err)}`);
+    const safe = publicErrorMessage(err);
+    console.error(`connect failed: ${safe}`);
+    if (/platform profile/i.test(safe)) return c.json({ error: 'connect_not_ready' }, 503);
     return c.json({ error: 'connect_failed' }, 502);
   }
 });
