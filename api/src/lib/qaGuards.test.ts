@@ -9,6 +9,8 @@ describe('deploy guards', () => {
     assert.equal(remoteDatabaseAllowed('file:./data/local.sqlite', { CONTEXT: 'dev' }), true);
     assert.equal(remoteDatabaseAllowed('libsql://stm.turso.io', { CONTEXT: 'deploy-preview' }), false);
     assert.equal(remoteDatabaseAllowed('libsql://stm.turso.io', { CONTEXT: 'branch-deploy' }), false);
+    assert.equal(remoteDatabaseAllowed('libsql://stm.turso.io', { CONTEXT: 'dev' }), false);
+    assert.equal(remoteDatabaseAllowed('libsql://stm.turso.io', {}), true);
     assert.equal(remoteDatabaseAllowed('libsql://stm.turso.io', { CONTEXT: 'production' }), true);
   });
 
