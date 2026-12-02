@@ -18,7 +18,7 @@ import {
 } from '../db/schema.ts';
 import { recordAudit } from './audit.ts';
 import { isUniqueViolation } from './dbErrors.ts';
-import { liveStripeContextAllowed } from './deployGuard.ts';
+import { liveStripeContextAllowed, referralLiveStripeEnabled } from './deployGuard.ts';
 import { cashRiskForUser, markCashHeld } from './stripePayouts.ts';
 import { id } from './ids.ts';
 import { isPlanId, PLANS, type PlanId } from './plans.ts';
@@ -78,7 +78,7 @@ export function stripeLiveWritesAllowed(secret: string): boolean {
   if (!key) return false;
   if (key.startsWith('sk_test_') || key.startsWith('rk_test_')) return true;
   if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) {
-    return liveStripeContextAllowed(key) && (process.env.REFERRALS_ALLOW_LIVE_STRIPE ?? '').trim().toLowerCase() === 'true';
+    return liveStripeContextAllowed(key) && referralLiveStripeEnabled();
   }
   return false;
 }

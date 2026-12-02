@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isUniqueViolation } from './dbErrors.ts';
-import { liveStripeContextAllowed, remoteDatabaseAllowed } from './deployGuard.ts';
+import { liveStripeContextAllowed, referralLiveStripeEnabled, remoteDatabaseAllowed } from './deployGuard.ts';
 import { readInvoice } from './stripeInvoice.ts';
 
 describe('deploy guards', () => {
@@ -17,7 +17,12 @@ describe('deploy guards', () => {
   it('blocks a live Stripe key outside production', () => {
     assert.equal(liveStripeContextAllowed('sk_test_123', { CONTEXT: 'dev' }), true);
     assert.equal(liveStripeContextAllowed('sk_live_123', { CONTEXT: 'deploy-preview' }), false);
+    assert.equal(liveStripeContextAllowed('sk_live_123', { CONTEXT: 'branch-deploy' }), false);
+    assert.equal(liveStripeContextAllowed('sk_live_123', { CONTEXT: 'dev' }), false);
+    assert.equal(liveStripeContextAllowed('sk_live_123', {}), true);
     assert.equal(liveStripeContextAllowed('sk_live_123', { CONTEXT: 'production' }), true);
+    assert.equal(referralLiveStripeEnabled({ REFERRALS_ALLOW_LIVE_STRIPE: 'true' }), true);
+    assert.equal(referralLiveStripeEnabled({}), false);
   });
 });
 

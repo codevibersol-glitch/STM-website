@@ -3,7 +3,7 @@
 [build]
   # Do not run scripts/sync-api.mjs here. A full sync would also ship unrelated API
   # tables. Referral files are already copied into api/. See DEPLOY-REFERRALS.md.
-  command = "npm run build"
+  command = "node scripts/live-stripe-flag.mjs && npm run build"
   publish = "dist"
   functions = "netlify/functions"
 
@@ -23,6 +23,7 @@
   STRIPE_SUCCESS_URL = "https://stm-wow.com/account?paid=1"
   STRIPE_CANCEL_URL = "https://stm-wow.com/pricing"
   VITE_API_URL = "/api"
+  REFERRALS_ALLOW_LIVE_STRIPE = "true"
 
 [functions]
   node_bundler = "esbuild"
