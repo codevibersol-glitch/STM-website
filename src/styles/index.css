@@ -3378,6 +3378,35 @@ html[data-motion="reduce"] .embers {
   text-align: center;
 }
 
+.super-tabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 1rem 0 0;
+  padding-bottom: 0.35rem;
+}
+
+.super-tabs button {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+}
+
+.super-tabs button[aria-selected='true'] {
+  background: var(--c-gold-2);
+  color: var(--c-ink, #07111c);
+  border-color: transparent;
+}
+
+.super-panel h2:first-child {
+  margin-top: 0.6rem;
+}
+
 .super-desk h2 {
   margin: 2.5rem 0 0.8rem;
 }

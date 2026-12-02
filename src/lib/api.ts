@@ -174,6 +174,24 @@ export type SuperOverview = {
       availableCents: number;
       paidCents: number;
     }>;
+    commissions?: Array<{
+      id: string;
+      accountId: string;
+      account: string;
+      referred: string;
+      plan: string;
+      status: string;
+      amountCents: number;
+      accruedAt: string;
+      availableAt: string;
+    }>;
+    connect?: Array<{
+      accountId: string;
+      account: string;
+      connected: boolean;
+      payoutsEnabled: boolean;
+      rail: string | null;
+    }>;
   };
   payouts: SuperPayout[];
   customers: SuperCustomerRow[];

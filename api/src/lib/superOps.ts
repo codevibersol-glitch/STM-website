@@ -13,6 +13,7 @@ import {
   referralCodes,
   referralCommissions,
   referralLedger,
+  referralPayoutProfiles,
   referralPayouts,
   subscriptions,
   users,
@@ -198,7 +199,31 @@ async function referralOverview() {
       paidCents: balances.paidCents,
     });
   }
-  return { codes: codes.length, attributions: attributions.filter((row) => row.status !== 'void').length, referrers };
+  const commissions = await db.select().from(referralCommissions).orderBy(desc(referralCommissions.accruedAt)).limit(40).all();
+  const profiles = await db.select().from(referralPayoutProfiles).all();
+  return {
+    codes: codes.length,
+    attributions: attributions.filter((row) => row.status !== 'void').length,
+    referrers,
+    commissions: commissions.map((row) => ({
+      id: row.id,
+      accountId: row.referrerUserId,
+      account: shortAccount(row.referrerUserId),
+      referred: shortAccount(row.referredUserId),
+      plan: row.plan,
+      status: row.status,
+      amountCents: row.amountCents,
+      accruedAt: row.accruedAt.toISOString(),
+      availableAt: row.availableAt.toISOString(),
+    })),
+    connect: profiles.map((row) => ({
+      accountId: row.userId,
+      account: shortAccount(row.userId),
+      connected: Boolean(row.stripeConnectAccountId),
+      payoutsEnabled: row.payoutsEnabled === 1,
+      rail: row.cashRail,
+    })),
+  };
 }
 
 async function payoutQueue() {
